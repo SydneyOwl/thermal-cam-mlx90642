@@ -10,6 +10,10 @@
 | Monocypher 4.0.3 和 Ed25519 扩展 | `firmware/components/monocypher/` · [Monocypher](https://monocypher.org/download/) | [BSD-2-Clause 或 CC0](firmware/components/monocypher/LICENCE.md) |
 | GNU Unifont 16.0.04 字形子集 | `firmware/src/font.inc` 和由它生成的模拟器，© 1998–2025 Roman Czyborra、Paul Hardy 及其他贡献者 · [Unifont](https://unifoundry.com/unifont/) | [SIL OFL 1.1](firmware/FONT-LICENSE.txt) |
 
+## 接线图中的主板底图
+
+首页的[整机接线图](docs/images/es3c28p-connections.png)和 [CHRG 飞线图](docs/images/es3c28p-chrg.png)使用了 [LCDWiki ES3C28P 背面渲染图](https://www.lcdwiki.com/images/3/35/ES3C28P-04.png)。本项目添加了接线、局部放大和中文标注。原图版权归原权利人所有，不在本仓库 MIT 许可范围内。
+
 ## 文档中的地图
 
 首页自用版模拟器的两张轨迹回放截图（`track-overview.png` 和 `track-points.png`）使用 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) 的地图数据，数据许可为 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。截图中的路线由模拟器生成。仓库不包含离线地图包。

@@ -1,0 +1,11 @@
+archive.c
+battery.c
+calibration.c
+controls.c
+media.c
+network_controls.c
+remote_command.c
+spectrum.c
+thermal.c
+trend.c
+ui.c

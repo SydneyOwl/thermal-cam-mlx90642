@@ -1,0 +1,5 @@
+#pragma once
+// ESP-TLS transport error values exposed through the HTTP client.
+#define ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME 0x8001
+#define ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT 0x8006
+#define ESP_ERR_ESP_TLS_SERVER_HANDSHAKE_TIMEOUT 0x8009

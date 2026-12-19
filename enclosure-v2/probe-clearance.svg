@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 500" width="1320" height="500" role="img" aria-labelledby="title desc">
+  <title id="title">探头视场与合盖间隙示意</title>
+  <desc id="desc">左图沿传感器 X 轴剖开，蓝色为典型 45 度视场，绿色虚线表示外壳需避开的 90 度区域。右图显示探头小板背面、焊点、弯线和主板元件之间的距离。尺寸示意不按比例。</desc>
+  <style>
+    text { font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif; font-size:20px; fill:#153e42 }
+    .head { font-size:25px; font-weight:700 }
+    .note { fill:#435e64 }
+    .cone { fill:#087766; font-weight:bold }
+    .fov { fill:#185c90; font-weight:bold }
+    .wire { fill:#97430c }
+    .thin { fill:none; stroke:#66858c; stroke-width:1.6 }
+    .white { fill:white; font-weight:bold }
+  </style>
+  <rect width="1320" height="500" fill="#eff4f3"/>
+  <rect x="14" y="14" width="636" height="472" rx="18" fill="#fff"/>
+  <rect x="670" y="14" width="636" height="472" rx="18" fill="#fff"/>
+  <text x="44" y="61" class="head">镜头前方 · 沿 X 方向剖开</text>
+  <text x="698" y="61" class="head">小板背面 · 合盖间隙</text>
+  <g transform="translate(20 0)">
+    <path d="M96 97 H528 L334 291 H290Z" fill="#dcf3ea"/>
+    <path d="M96 97 L290 291 M528 97 L334 291" stroke="#0a8574" stroke-width="2.8" stroke-dasharray="9 6" fill="none"/>
+    <path d="M231.64 97 H392.36 L312 291Z" fill="#a8d9f6"/>
+    <path d="M231.64 97 L312 291 L392.36 97" stroke="#2e79af" stroke-width="2.8" fill="none"/>
+    <path d="M312 79 V291" stroke="#59899b" stroke-dasharray="5 5" />
+    <path d="M273.73 198.61 A100 100 0 0 1 350.27 198.61" fill="none" stroke="#1c6199" stroke-width="2.2"/>
+    <rect x="276" y="142" width="72" height="38" rx="10" fill="#e8f6ff"/>
+    <text x="312" y="169" text-anchor="middle" class="fov">45°</text>
+    <text x="31" y="184" class="cone">90° 留空</text>
+    <path d="M127 176 H152 L166 167" stroke="#0a8574" stroke-width="1.7" fill="none"/>
+    <text x="430" y="222" class="fov">典型视场</text>
+    <path d="M417 215 H376 L350 201" stroke="#2e79af" stroke-width="1.7" fill="none"/>
+    <path d="M39 268 H183 L224 309 V383 H39Z M585 268 H441 L400 309 V383 H585Z" fill="#f1b584" stroke="#d48848" stroke-width="1.7"/>
+    <rect x="253" y="291" width="118" height="92" rx="5" fill="#324756"/>
+    <path d="M282 291 H342 L335 303 H289Z" fill="#96c5cd"/>
+    <text x="312" y="350" text-anchor="middle" class="white">镜筒</text>
+    <text x="130" y="350" text-anchor="middle">探头座</text>
+    <text x="494" y="350" text-anchor="middle">探头座</text>
+    <path d="M39 407 H585" stroke="#d1dfdf"/>
+    <text x="312" y="451" text-anchor="middle" class="note">BCB 典型视场为 X 方向 45°、Y 方向 35°</text>
+  </g>
+  <g transform="translate(676 0)">
+    <rect x="237" y="90" width="114" height="64" rx="6" fill="#324756"/>
+    <rect x="82" y="141" width="456" height="23" rx="4" fill="#226861"/>
+    <text x="90" y="125">探头小板</text>
+    <text x="294" y="124" text-anchor="middle" class="white">镜筒</text>
+    <path d="M253 164 V199 Q253 220 274 220 H347" fill="none" stroke="#a44f20" stroke-width="13" stroke-linecap="round"/>
+    <path d="M237 164 H269 Q265 184 253 186 Q241 184 237 164" fill="#b99265"/>
+    <text x="233" y="257" class="wire">焊点与弯线</text>
+    <rect x="84" y="354" width="452" height="21" rx="4" fill="#226861"/>
+    <rect x="168" y="312" width="193" height="42" rx="4" fill="#435969"/>
+    <rect x="383" y="328" width="65" height="26" rx="4" fill="#84949a"/>
+    <text x="265" y="341" text-anchor="middle" class="white">主板元件</text>
+    <path d="M78 312 H546 M270 227 H540" class="thin" stroke-dasharray="6 5"/>
+    <path d="M134 171 V305" class="thin"/>
+    <path d="M128 177 L134 165 L140 177Z M128 299 L134 311 L140 299Z" fill="#496f78"/>
+    <rect x="43" y="218" width="158" height="39" rx="6" fill="#fff"/>
+    <text x="129" y="246" text-anchor="middle">板背间距 D</text>
+    <path d="M389 173 V219" stroke="#b35b23" stroke-width="2"/>
+    <path d="M383 177 L389 165 L395 177Z M383 215 L389 227 L395 215Z" fill="#b35b23"/>
+    <text x="408" y="202" class="wire">突出量 h</text>
+    <path d="M389 236 V304" stroke="#087766" stroke-width="2"/>
+    <path d="M383 240 L389 228 L395 240Z M383 299 L389 311 L395 299Z" fill="#087766"/>
+    <text x="408" y="278" class="cone">剩余净距</text>
+    <path d="M39 407 H585" stroke="#d1dfdf"/>
+    <text x="312" y="451" text-anchor="middle" class="note">剩余净距 ≈ D − h　·　示意图未按比例绘制</text>
+  </g>
+</svg>

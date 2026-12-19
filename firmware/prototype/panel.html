@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>热成像仪 · 离线固件原型</title>
+<style>
+  :root { color-scheme:light dark }
+  body { margin:0; min-height:100svh; display:grid; place-items:center; background:light-dark(#eef2f5,#10161d) }
+  main { width:min(96%,710px,calc(120svh - 150px)); margin:18px auto }
+  @media(max-width:550px) { main {width:100%; margin:8px auto} }
+  @media(orientation:landscape) and (max-height:520px) {main {width:min(94%,max(320px,calc(122svh - 136px)));margin:0 auto} }
+</style>
+</head>
+<body>
+<main>
+<!-- start panel -->
+<div class="viz-dotted-background">
+  <section id="mlx-@@ENTRY@@-lcd" lang="zh-CN" aria-label="热成像仪 v@@VERSION@@ 触屏原型">
+    <header>
+      <div>热成像仪 <span class="version">v@@VERSION@@</span></div>
+      <span class="meta">320 × 240 · 离线模拟</span>
+    </header>
+    <div class="bezel">
+      <div class="glass">
+        <div class="face">
+          <canvas width="320" height="240" role="img" aria-label="主页"></canvas>
+          <div class="keys" role="group" aria-label="触摸屏操作"></div>
+        </div>
+      </div>
+    </div>
+    <div class="sim">
+      <span class="kind">模拟场景</span>
+      <div class="choices" role="group" aria-label="选择模拟输入"></div>
+    </div>
+    <div class="net-sim" hidden>
+      <label>联网场景
+        <select>
+          <option value="0">发现新版本</option>
+          <option value="1">已是最新版本</option>
+          <option value="2">断网</option>
+          <option value="3">服务拒绝访问</option>
+          <option value="4">下载途中断网</option>
+          <option value="5">校验失败</option>
+          <option value="6">自检失败并回退</option>
+        </select>
+      </label>
+      <button type="button" class="reboot">模拟开机</button>
+    </div>
+    <div class="guide" role="status" aria-live="polite"></div>
+    <details hidden>
+      <summary>上次导出的模拟文件</summary>
+      <textarea readonly rows="5" aria-label="当前复测帧的 CSV 温度数据"></textarea>
+    </details>
+  </section>
+</div>
+<style>
+#mlx-@@ENTRY@@-lcd {
+  color-scheme:light dark; --ink:light-dark(#1e3441,#eef5fa); --soft:light-dark(#516774,#b0c0cd);
+  --tray:light-dark(#e1e9ee,#243240); --active:light-dark(#106669,#79e3d5);
+  --on:light-dark(#f8ffff,#082f31); --edge:light-dark(#d3dfe5,#34434e);
+  color:var(--ink); font:400 14px/1.5 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+  width:100%; max-width:676px; margin:auto; padding:12px 10px; box-sizing:border-box;
+  font-variant-numeric:tabular-nums; -webkit-tap-highlight-color:transparent;
+}
+#mlx-@@ENTRY@@-lcd * { box-sizing:border-box }
+#mlx-@@ENTRY@@-lcd header, #mlx-@@ENTRY@@-lcd .sim {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 3px}
+#mlx-@@ENTRY@@-lcd header {margin-bottom:12px;font-weight:500;font-size:17px}
+#mlx-@@ENTRY@@-lcd .version {font:500 13px ui-monospace,Consolas,monospace;margin-left:5px;color:var(--soft)}
+#mlx-@@ENTRY@@-lcd .meta, #mlx-@@ENTRY@@-lcd .kind {color:var(--soft);font-size:13px;white-space:nowrap;font-weight:400}
+#mlx-@@ENTRY@@-lcd .bezel {padding:clamp(5px,1.25%,9px);background:#101923;border-radius:16px;box-shadow:inset 0 0 0 1px #34424d,0 4px 10px #07152218}
+#mlx-@@ENTRY@@-lcd .glass {position:relative;aspect-ratio:4/3;background:#080c11;overflow:hidden;border-radius:7px;touch-action:none;user-select:none;-webkit-user-select:none}
+#mlx-@@ENTRY@@-lcd .face,#mlx-@@ENTRY@@-lcd canvas,#mlx-@@ENTRY@@-lcd .keys {position:absolute;inset:0;width:100%;height:100%}
+#mlx-@@ENTRY@@-lcd canvas {display:block;image-rendering:pixelated}
+#mlx-@@ENTRY@@-lcd button {font:inherit;color:inherit;border:0;margin:0;appearance:none;touch-action:manipulation;cursor:pointer}
+#mlx-@@ENTRY@@-lcd .keys button {position:absolute;padding:0;background:transparent;touch-action:none}
+#mlx-@@ENTRY@@-lcd .keys button:focus-visible {outline:2px solid #74f1df;outline-offset:-3px}
+#mlx-@@ENTRY@@-lcd .sim {margin-top:14px}
+#mlx-@@ENTRY@@-lcd .sim.inactive {visibility:hidden}
+#mlx-@@ENTRY@@-lcd .sim.inactive ~ .guide {transform:translateY(-24px)}
+#mlx-@@ENTRY@@-lcd .sim[hidden] ~ .guide {transform:none}
+#mlx-@@ENTRY@@-lcd .choices {display:flex;align-items:center;flex-wrap:wrap;justify-content:center;padding:3px;border-radius:10px;background:var(--tray);gap:2px}
+#mlx-@@ENTRY@@-lcd .choices button {background:transparent;white-space:nowrap;min-height:32px;padding:4px 16px;border-radius:7px;font-weight:500}
+#mlx-@@ENTRY@@-lcd .choices button[aria-pressed=true] {background:var(--active);color:var(--on)}
+#mlx-@@ENTRY@@-lcd .choices button:disabled {opacity:.6;cursor:default}
+#mlx-@@ENTRY@@-lcd .net-sim {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:14px 3px 0}
+#mlx-@@ENTRY@@-lcd .net-sim label {display:flex;align-items:center;gap:8px;color:var(--soft)}
+#mlx-@@ENTRY@@-lcd .net-sim select,#mlx-@@ENTRY@@-lcd .reboot {font:inherit;color:var(--ink);background:var(--tray);border:1px solid var(--edge);border-radius:8px;padding:5px 10px;min-height:35px}
+#mlx-@@ENTRY@@-lcd .net-sim :disabled {opacity:.6;cursor:default}
+#mlx-@@ENTRY@@-lcd .guide {margin:10px 3px 0;color:var(--soft);font-size:13px;min-height:20px;text-align:center}
+#mlx-@@ENTRY@@-lcd [hidden] {display:none}
+#mlx-@@ENTRY@@-lcd details {margin:12px 3px 0}
+#mlx-@@ENTRY@@-lcd textarea {width:100%;font-family:monospace;margin-top:6px}
+@media(max-width:505px){
+  #mlx-@@ENTRY@@-lcd {padding:9px 5px}
+  #mlx-@@ENTRY@@-lcd header {font-size:15px}
+  #mlx-@@ENTRY@@-lcd .choices button {padding:3px 9px;font-size:13px}
+  #mlx-@@ENTRY@@-lcd .meta,#mlx-@@ENTRY@@-lcd .version {font-size:12px}
+  #mlx-@@ENTRY@@-lcd .sim {gap:3px}
+}
+@media(max-width:365px){
+  #mlx-@@ENTRY@@-lcd canvas {image-rendering:auto}
+  #mlx-@@ENTRY@@-lcd .choices button {padding:3px 6px}
+  #mlx-@@ENTRY@@-lcd .kind {font-size:12px}
+}
+@media(pointer:coarse){#mlx-@@ENTRY@@-lcd .choices button {min-height:44px}}
+</style>
+<script>
+(() => {
+  'use strict';
+  const root=document.getElementById('mlx-@@ENTRY@@-lcd');
+  const find=selector=>root.querySelector(selector);
+  const glass=find('.glass'),face=find('.face'),keys=find('.keys'),canvas=find('canvas');
+  const guide=find('.guide'),choices=find('.choices'),sim=find('.sim');
+  const context=canvas.getContext('2d',{alpha:false});
+  const image=context.createImageData(320,240);
+  const rgba=new Uint32Array(image.data.buffer), lut=new Uint32Array(65536);
+  for (let i=0;i<65536;i++) {
+    const r=i>>11, g=i>>5&63, b=i&31;
+    lut[i]=0xff000000|((b<<3|b>>2)<<16)|((g<<2|g>>4)<<8)|(r<<3|r>>2);
+  }
+  const moduleBytes=Uint8Array.from(atob('@@WASM@@'),c=>c.charCodeAt(0));
+  const decode=new TextDecoder();
+  const palette=['铁红','彩虹','白热','黑热','熔岩'];
+  const scenes=['热源','低温差','探头故障','高温超量程','停帧超时'],signals=['电机','人声','纯音','扫频'];
+  const voltages=['平稳','下降','上升','大幅波动','读取失败'];
+  const embedded=!!window.openai;
+  const version='@@VERSION@@',entry='@@ENTRY@@';
+  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let core, state, network, page, controls='', inputMode='', pointer=null, lastSaved='', exportNo=0;
+  const netSim=find('.net-sim'), netCase=netSim.querySelector('select'), reboot=find('.reboot');
+  const networkKey='mlx90642.prototype.network-demo';
+  let savedNetwork='';
+  let now=0, then=performance.now(), lastDraw=0;
+  const read=p=>{
+    const bytes=new Uint8Array(core.memory.buffer);
+    return decode.decode(bytes.subarray(p,bytes.indexOf(0,p)));
+  };
+  netCase.addEventListener('change',()=>{
+    if(pointer!==null) return;
+    core.network_scenario(Number(netCase.value));
+    render();
+  });
+  reboot.addEventListener('click',()=>{
+    if(pointer!==null) return;
+    core.network_boot();
+    render();remember();
+  });
+  function describe() {
+    if (state.idle===2) return '已待机 · 轻点屏幕唤醒';
+    if (state.idle===1) return '已自动调暗 · 轻点屏幕恢复亮度';
+    if (network.password) return '示例网络密码 thermal42 · 用屏幕上的键盘输入';
+    if (network.active) {
+      if (network.installing) return '正在演示升级 · 下载阶段可以取消';
+      if (page==='联网与更新') return '选择 Wi-Fi 网络或检查固件更新。联网与升级均为离线模拟。';
+      return '联网、远程调试和升级均为模拟 · 可切换屏幕下方的联网场景';
+    }
+    if (page==='FTP 传输') return '离线演示 · 连接模拟 Wi-Fi 后开启，模拟 FTP 读写授权和传输，不提供网络服务';
+    if (page==='主页') return '右上角双向箭头打开 FTP 传输，电源图标用于关机';
+    if (page==='重置热像设置？') return '确认后恢复热像参数，保留系统设置和存档';
+    if (page==='降噪') return '平滑相邻像素，减少热图颗粒感。小热点会变柔，测温读数和等温高亮保持不变。';
+    if (state.page===7) return '点「联网与更新」试用 Wi-Fi 配置和固件更新';
+    if (page==='电池诊断') return '模拟电压 · 切换场景预填 60 秒曲线，点「重测」从头采样';
+    if (state.setting) return '选择后点「保存」返回上一级';
+    if (state.busy) return '正在唤醒探头，等待新的热像帧';
+    if (state.trend) return '每秒取一个读数 · 缺测秒留空 · 可导出 CSV';
+    if (state.fault && state.sceneReady) {
+      if(state.page===8 || page==='两点温差') return '恢复探头后可继续选点';
+      return state.scene===4?'切换热源，恢复模拟采集':'模拟探头跨帧，可在屏幕上恢复原档';
+    }
+    if (state.audio) return state.paused?'已暂停采样 · 探头休眠':state.cursor>=0?'点「回主峰」恢复跟踪 · 探头休眠':
+      state.water?'最新频谱在上方 · 探头休眠':'点图查看频点 · 探头休眠';
+    if (state.recording) return state.full&&!state.bar?'录像中，点热图显示停止按钮':'录像中，仅可停止录像';
+    if (state.page===0) {
+      if (state.bar) return state.thm?'拍照保存 BMP + THM，可在相册复测':'拍照只保存 BMP，可在相册查看';
+      if (state.full) return '单击热图展开快捷栏';
+      if (state.frozen) return '画面已冻结，点温度条可恢复或拍照';
+      if (state.scene===1) return '低温差模拟 · 观察右侧色标与底部实测温度';
+      if (state.scene===3) return '高温模拟 · 紫色条纹标记超量程的区域';
+      return '点右上角齿轮调整热像设置，点温度条展开快捷栏。';
+    }
+    if (page==='高温监测') return state.watchAlert?'已达到高温阈值':'持续观测热点 · 点阈值调整提醒条件';
+    if (page==='高温阈值') return '以摄氏度设置阈值，点保存后生效';
+    if (page==='两点温差') return '选择 A、B 两点 · 温差为 B 点减 A 点';
+    return ({1:'调整测温、显示、刷新档位和照片格式',2:'点测和区域测温可在热图上选点',3:'显示设置',
+      5:state.mounted?'探头休眠 · 共 '+state.files+' 个存档 · 2 号仅预览，3、5 号为录像':'探头休眠 · 请在存储页重新检测',
+      6:'模拟 SD 卡 · 不读写真实设备',8:'点热图选择位置，再点确定',
+      9:'用 − 和 + 调整，点确定应用',10:'模拟设备信息',11:'探头休眠 · 可重新选择测温点和区域',12:'探头休眠 · 对当前帧进行复测',
+      13:'探头休眠 · 仅有 BMP，无法复测或导出 CSV',14:'点右上角切换速度 · 点进度条定位 · 暂停后可逐帧复测',15:'轻点屏幕上的十字中心'})[state.page]||'';
+  }
+  function updateControls(){
+    const boxes=new Int32Array(core.memory.buffer,core.targets(),state.count*5);
+    const hits=[];
+    if(state.idle) hits.push({x:0,y:0,w:320,h:240,id:-1,label:state.idle===2?'唤醒屏幕':'恢复亮度'});
+    for(let i=0;!state.idle && i<state.count;i++) {
+      const [x,y,w,h,id]=boxes.subarray(i*5,i*5+5);
+      const hit={x,y,w,h,id,label:read(core.hit_label(i))};
+      hit.desc=read(core.hit_description(i));
+      const selected=core.hit_selected(i);
+      if(selected>=0) hit.selected=!!selected;
+      hits.push(hit);
+    }
+    const signature=JSON.stringify(hits);
+    if (controls===signature) return;
+    controls=signature;
+    const focused=keys.contains(document.activeElement);
+    const prev=focused?Array.from(keys.children).indexOf(document.activeElement):0;
+    keys.replaceChildren();
+    for (const hit of hits) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='cursor-interaction';
+      button.setAttribute('aria-label',hit.label);
+      if(hit.desc) button.setAttribute('aria-description',hit.desc);
+      if(hit.selected!==undefined) button.setAttribute('aria-pressed',String(hit.selected));
+      Object.assign(button.style,{left:hit.x/3.2+'%',top:hit.y/2.4+'%',width:hit.w/3.2+'%',height:hit.h/2.4+'%'});
+      button.addEventListener('click',ev=>{
+        if(ev.detail!==0 || pointer!==null) return;
+        let x=Math.floor(hit.x+hit.w/2),y=Math.floor(hit.y+hit.h/2);
+        if(state.rotate){x=319-x;y=239-y;}
+        core.touch(1,x,y);
+        core.touch(0,x,y);
+        render();remember();
+      });
+      keys.append(button);
+    }
+    if(focused && keys.children.length) {
+      const index=page==='重置热像设置？' ? 0 : Math.min(prev,keys.children.length-1);
+      keys.children[index].focus({preventScroll:true});
+    }
+  }
+  function updateSources(){
+    const mode=page==='电池诊断'?'battery':state.audio?'sound':'scene';
+    sim.classList.toggle('inactive',!!state.busy||(mode==='scene' && !state.sceneReady));
+    sim.hidden=network.active || network.settings;
+    if (mode!==inputMode){
+      inputMode=mode;
+      find('.kind').textContent=mode==='battery'?'模拟电压':state.audio?'模拟声源':'模拟场景';
+      choices.replaceChildren();
+      (mode==='battery'?voltages:state.audio?signals:scenes).forEach((name,i)=>{
+        const b=document.createElement('button');
+        b.type='button';b.textContent=name;b.className='cursor-interaction';
+        b.onclick=()=>{core.input(i);render();remember();};
+        choices.append(b);
+      });
+    }
+    Array.from(choices.children).forEach((b,i)=>{
+      b.disabled=!!state.idle || !!(state.audio && state.paused);
+      b.setAttribute('aria-pressed',String(i===(mode==='battery'?state.profile:state.audio?state.source:state.scene)));
+    });
+  }
+  function updateNetwork(){
+    netSim.hidden=!network.active && !network.settings;
+    netCase.disabled=!!network.installing || !!state.idle;
+    reboot.disabled=!network.bootable;
+    if (embedded) return;
+    const prefs=JSON.stringify([network.enabled,network.saved]);
+    if(prefs!==savedNetwork) {
+      savedNetwork=prefs;
+      try {localStorage.setItem(networkKey,prefs);} catch {}
+    }
+  }
+  function render(){
+    const ptr=core.draw(Math.floor(now));
+    if(!ptr)return;
+    state=JSON.parse(read(core.status()));
+    network=JSON.parse(read(core.network_status()));
+    page=read(core.page_name());
+    const pixels=new Uint16Array(core.memory.buffer,ptr,76800);
+    for(let i=0;i<pixels.length;i++) rgba[i]=lut[pixels[i]];
+    context.putImageData(image,0,0);
+    face.style.transform=state.rotate?'rotate(180deg)':'none';
+    canvas.style.filter='brightness('+state.light+'%)';
+    const title=state.audio?(state.water?'瀑布图':'频谱仪')+'，0 至 '+state.span+' Hz，'+(state.cursor>=0?'游标':'主峰')+' '+state.hz+' Hz':
+      state.page===0&&!state.fault&&!state.busy?page+'，'+palette[state.palette]+'，色标 '+state.low+' 到 '+state.high+' 摄氏度':page;
+    let screen=title;
+    if(page==='主页') screen+=(state.batteryPercent<0?'':'，电量约 '+state.batteryPercent+'%')+'，Wi-Fi '+network.link;
+    if(page==='恢复出厂设置') screen+='，清除触摸校准、设备设置和 Wi-Fi 配置，保留 SD 卡存档';
+    if(state.overrange) screen+='，部分或全部温度超量程';
+    if(page==='高温监测' && state.watchAlert) screen+='，已超温';
+    if(page==='两点温差' && state.compareDelta!==-9999)
+      screen+='，A 点 '+state.compareA/10+' 摄氏度，B 点 '+state.compareB/10+' 摄氏度，温差 '+state.compareDelta/10+' 摄氏度';
+    if(network.active && network.message) screen+='，'+network.message;
+    if(page==='备份与还原' && network.progress>=0) screen+='，'+network.progress+'%';
+    if(page==='固件更新') {
+      screen+='，当前版本 v'+network.version;
+      if(network.update==='正在下载') screen+='，'+network.progress+'%';
+    }
+    if(page==='电池诊断') {
+      screen+='，模拟电压'+voltages[state.profile]+(state.mv<0?'':'，'+state.mv+' 毫伏');
+      if(state.ripple>=0) screen+='，1 秒波动 '+state.ripple+' 毫伏';
+      screen+=state.host?'，已连接 USB 主机':'，未检测到 USB 主机';
+    }
+    canvas.setAttribute('aria-label',state.idle ? describe() : screen);
+    const example=read(core.example_name());
+    const hint=(example?'示例 · '+example+' · ':'')+describe();
+    if(guide.textContent!==hint) guide.textContent=hint;
+    if (state.exports!==exportNo) {
+      exportNo=state.exports;
+      const fileName=read(core.csv_name());
+      const bytes=new Uint8Array(core.memory.buffer,core.csv_data(),core.csv_size());
+      find('textarea').value=decode.decode(bytes);
+      find('textarea').setAttribute('aria-label',fileName+' 内容');
+      if(!embedded) {
+        const url=URL.createObjectURL(new Blob([bytes],{type:'text/csv;charset=utf-8'}));
+        const link=document.createElement('a');
+        link.href=url;link.download=fileName;link.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }
+    }
+    find('details').hidden=!exportNo;
+    updateControls();updateSources();updateNetwork();
+  }
+  const snapshot=()=>new Int16Array(core.memory.buffer,core.snapshot(),34);
+  const storageKey='mlx90642.prototype.save_thm';
+  const timerKey='mlx90642.prototype.idle1';
+  const refreshKey='mlx90642.prototype.partial1';
+  const watchKey='mlx90642.prototype.watch_limit1';
+  function remember(){
+    const saved=Array.from(snapshot());
+    if(!embedded){
+      try {
+        localStorage.setItem(storageKey,String(state.thm));
+        localStorage.setItem(timerKey,JSON.stringify(saved.slice(30,32)));
+        localStorage.setItem(refreshKey,String(saved[32]));
+        localStorage.setItem(watchKey,String(saved[33]));
+      } catch {}
+    }
+    if(!window.openai?.setWidgetState) return;
+    const modelContent={layout:page,palette:palette[state.palette],版本:version,刷新档位:state.rate+' Hz',保存THM:!!state.thm};
+    if(state.audio) Object.assign(modelContent,{声源:signals[state.source],显示:state.water?'瀑布图':'频谱图',频段:state.span+' Hz',暂停:!!state.paused});
+    const privateContent={version,entry,saved};
+    lastSaved=JSON.stringify(privateContent);
+    window.openai.setWidgetState({modelContent,privateContent}).catch(()=>{});
+  }
+  function restore(widget){
+    const data=widget?.privateContent;
+    if(!data || data.version!==version || data.entry!==entry || !Array.isArray(data.saved) ||
+       data.saved.length!==34 || !data.saved.every(Number.isInteger) || JSON.stringify(data)===lastSaved) return;
+    if(state?.recording || state?.busy || (state?.page>=8 && state?.page<=15) || pointer!==null) return;
+    lastSaved=JSON.stringify(data);
+    snapshot().set(data.saved);
+    core.restore();
+    render();
+  }
+  function send(ev,kind){
+    const r=glass.getBoundingClientRect();
+    const x=Math.floor((ev.clientX-r.left)*320/r.width),y=Math.floor((ev.clientY-r.top)*240/r.height);
+    // Once a contact leaves the LCD, ignore its re-entry until the next press.
+    if(x<0||x>=320||y<0||y>=240){pointer=null;core.touch(2,0,0);}
+    else core.touch(kind,x,y);
+    render();
+  }
+  glass.addEventListener('pointerdown',ev=>{
+    if (!core || pointer!==null || ev.button!==0 || !ev.isPrimary) return;
+    ev.preventDefault();
+    pointer=ev.pointerId;glass.setPointerCapture(pointer);send(ev,1);
+  });
+  glass.addEventListener('pointermove',ev=>{if(ev.pointerId===pointer) send(ev,1);});
+  glass.addEventListener('pointerup',ev=>{
+    if(ev.pointerId!==pointer) return;
+    send(ev,0);pointer=null;remember();
+  });
+  function cancel(ev){
+    if(ev.pointerId!==pointer) return;
+    pointer=null;core.touch(2,0,0);render();
+  }
+  glass.addEventListener('pointercancel',cancel);
+  glass.addEventListener('lostpointercapture',cancel);
+  function tick(t){
+    const delta=Math.max(0,Math.min(t-then,180));
+    then=t;
+    if(!document.hidden) {
+      now+=delta;
+      if(t-lastDraw>=15) {lastDraw=t;render();}
+    }
+    if(root.isConnected) requestAnimationFrame(tick);
+  }
+  try {
+    const module=new WebAssembly.Module(moduleBytes);
+    core=new WebAssembly.Instance(module,{}).exports;
+    core._initialize();
+    core.reduced(motion.matches);
+    motion.addEventListener('change',e=>core.reduced(e.matches));
+    core.init(entry==='audio'?1:entry==='settings'?2:entry==='thermal'?3:0);
+    if(!embedded){
+      try {
+        const saved=snapshot(), timers=JSON.parse(localStorage.getItem(timerKey));
+        const watchLimit=localStorage.getItem(watchKey);
+        if(localStorage.getItem(storageKey)==='0') saved[27]=0;
+        if(Array.isArray(timers) && timers.length===2 && timers.every(Number.isInteger)) saved.set(timers,30);
+        if(localStorage.getItem(refreshKey)==='1') saved[32]=1;
+        if(watchLimit!==null && /^-?\d{1,3}$/.test(watchLimit)) saved[33]=Number(watchLimit);
+        if(timers || !saved[27] || saved[32] || watchLimit!==null) core.restore();
+      } catch {}
+      try {
+        const saved=JSON.parse(localStorage.getItem(networkKey));
+        if(Array.isArray(saved) && (saved.length===2 || saved.length===3) &&
+           Number.isInteger(saved[0]) && Number.isInteger(saved[1])) core.network_restore(saved[0],saved[1]);
+      } catch {}
+    }
+    render();
+    restore(window.openai?.widgetState);
+    window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState));
+    requestAnimationFrame(tick);
+  } catch(error) {
+    guide.setAttribute('role','alert');
+    guide.textContent='原型未能加载，请使用支持 WebAssembly 的现代浏览器。';
+    console.error(error);
+  }
+})();
+</script>
+<!-- end panel -->
+</main>
+</body>
+</html>

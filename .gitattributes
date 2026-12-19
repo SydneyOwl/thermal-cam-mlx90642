@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.ico binary
+*.stl binary
+*.3mf binary
+firmware/prototype.html linguist-generated=true
+firmware/src/font.inc linguist-generated=true
+firmware/components/** linguist-vendored=true

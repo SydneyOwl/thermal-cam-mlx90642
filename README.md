@@ -110,6 +110,14 @@ pio run -e es3x28p
 
 我们在自用版上做了定位与轨迹、环境数据和影音中心。下面的截图来自**自用版固件的模拟器**，使用虚拟传感器读数、示例行程和曲目。开源固件和随附模拟器均不含这三项功能。
 
+#### 实机装配照片
+
+下面照片记录自用版外壳打开后的装配状态，可以看到主板、电池、热像探头、GPS、BME680、扬声器和开关的布线。照片仅用于展示扩展模块的装配参考，开源固件默认不包含这些模块。
+
+<p align="center">
+  <img src="docs/images/extensions/hardware-assembly.jpg" width="560" alt="打开外壳后的实机装配照片，展示主板、电池、热像探头和扩展模块的布线">
+</p>
+
 | 定位与轨迹 | 环境数据 | 影音中心 |
 | :---: | :---: | :---: |
 | ![自用版模拟器的卫星图，按星座显示参与定位与可见的卫星数](docs/images/extensions/satellites.png) | ![自用版模拟器的 BME680 温湿度、气压、气体电阻和露点读数](docs/images/extensions/environment.png) | ![自用版模拟器中的本地音乐、网络电视和电台入口](docs/images/extensions/media.png) |

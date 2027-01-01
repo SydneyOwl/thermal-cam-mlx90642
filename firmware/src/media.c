@@ -1,3 +1,4 @@
+#include "language.h"
 #include "media.h"
 #include "media_port.h"
 #include "archive.h"
@@ -199,8 +200,8 @@ static const char *save_photo(unsigned id,bool save_thm)
     FILE *fp=create(staged);
     bool saved=fp && finish(fp,write_bmp(fp,bmp)) && load_preview(staged) &&
                checksum(0,bmp,PIXEL_BYTES)==crc && rename(staged,image)==0;
-    if (saved) return save_thm ? "已保存 BMP + THM" : "已保存 BMP";
-    return save_thm ? "测温已保存 图片写入失败" : NULL;
+    if (saved) return save_thm ? TR("已保存 BMP + THM","BMP + THM saved") : TR("已保存 BMP","BMP saved");
+    return save_thm ? TR("测温已保存 图片写入失败","Data saved. BMP failed") : NULL;
 }
 
 static bool csv_request(int cmd)
@@ -228,7 +229,7 @@ static bool space(media_job_t *j,uint64_t need)
     uint64_t available;
     if (!media_port_free_bytes(&available)) return false;
     j->free_mb=available/(1024*1024);
-    if (available<need) { j->message="存储卡空间不足"; return false; }
+    if (available<need) { j->message=TR("存储卡空间不足","SD card full"); return false; }
     return true;
 }
 
@@ -374,21 +375,21 @@ static void release_recorder(void)
 static void start_video(media_job_t *j)
 {
     if (recorder || !space(j,512*1024)) {
-        if (!j->message) j->message="无法开始录像";
+        if (!j->message) j->message=TR("无法开始录像","Cannot record");
         return;
     }
     recorder=media_port_realloc(NULL,sizeof *recorder);
     if (!recorder || !media_port_open_frames(recorder->queued)) {
         free(recorder);
         recorder=NULL;
-        j->message="录像内存不足";
+        j->message=TR("录像内存不足","Low memory for video");
         return;
     }
     // Clear view state and all packet padding before the first capture.
     memset(recorder,0,offsetof(recorder_t,batch));
     if (!begin_segment(0)) {
         release_recorder();
-        j->message="无法开始录像";
+        j->message=TR("无法开始录像","Cannot record");
         return;
     }
     written=dropped=failures=consecutive=0;
@@ -402,7 +403,7 @@ static void start_video(media_job_t *j)
 
 static void stop_video(media_job_t *j)
 {
-    if (!recorder) { j->message="未开始录像"; return; }
+    if (!recorder) { j->message=TR("未开始录像","Recording not started"); return; }
     halt_producer();
     while (media_port_frame_count()) {
         if (!drain()) { failures=2; break; }
@@ -411,9 +412,9 @@ static void stop_video(media_job_t *j)
     bool closed=close_segment();
     release_recorder();
     j->ok=closed && !failures;
-    j->message=!closed || failures==2 ? "写卡异常 已停止录像" :
-               failures==1 ? "卡速不足 已停止录像" :
-               !written ? "未采集到录像帧" : dropped ? "录像已保存 有丢帧" : "录像已保存";
+    j->message=!closed || failures==2 ? TR("写卡异常 已停止录像","SD error. Video stopped") :
+               failures==1 ? TR("卡速不足 已停止录像","Slow SD. Video stopped") :
+               !written ? TR("未采集到录像帧","No frames captured") : dropped ? TR("录像已保存 有丢帧","Saved with frame loss") : TR("录像已保存","Video saved");
     media_port_log_recording(written,dropped,failures);
 }
 
@@ -440,7 +441,7 @@ static bool read_video(media_job_t *j)
         unsigned next=j->index+1;
         if (movie_find(fp,j->length,&next,false,&verify_sample) && verify_sample.ms>=photo.ms)
             j->delay=verify_sample.ms-photo.ms;
-        if (!j->seek && requested!=j->index) j->message="录像有坏帧 已跳过";
+        if (!j->seek && requested!=j->index) j->message=TR("录像有坏帧 已跳过","Bad frames skipped");
     }
     fclose(fp);
     return ok;
@@ -452,7 +453,7 @@ static void work(media_job_t *j)
         j->message=card_ftp_run();
         j->mounted=media_port_card_ready() && layout(NULL) && space(j,0);
         archive_list(&j->album,entries,j->mounted ? used : 0);
-        if (!j->mounted) { unmount(); j->message="存储卡已断开"; }
+        if (!j->mounted) { unmount(); j->message=TR("存储卡已断开","SD disconnected"); }
         return;
     }
 #endif
@@ -460,27 +461,27 @@ static void work(media_job_t *j)
         stop_video(j);
     } else if (j->cmd==REMOUNT) {
         j->ok=mount_card(&j->recovered);
-        j->message=j->ok?"存储卡已就绪":"无卡或挂载失败";
+        j->message=j->ok?TR("存储卡已就绪","SD card ready"):TR("无卡或挂载失败","SD missing or failed");
     } else if (j->cmd==FORMAT_JOB) {
         j->ok=media_port_format() && layout(NULL);
-        j->message=j->ok ? "格式化完成" : "格式化失败 请重新检测";
+        j->message=j->ok ? TR("格式化完成","Format complete") : TR("格式化失败 请重新检测","Format failed. Rescan");
         if (!j->ok) unmount();
     } else if (j->cmd==EJECT) {
         j->ok=unmount();
-        j->message=j->ok?"可以取卡":"卸载失败 请勿拔卡";
+        j->message=j->ok?TR("可以取卡","Safe to remove"):TR("卸载失败 请勿拔卡","Eject failed. Keep card in");
     } else if (!media_port_card_ready()) {
         unmount();
-        j->message="存储卡已断开";
+        j->message=TR("存储卡已断开","SD disconnected");
     } else if (j->cmd==RECORD) {
         start_video(j);
     } else if (j->cmd==CHECK_CARD) {
         j->ok=true;
     } else if (j->cmd==FRAME_LOAD || (j->cmd==ITEM_BASE && j->video)) {
         j->ok=read_video(j);
-        if (!j->ok) j->message="录像帧损坏或缺失";
+        if (!j->ok) j->message=TR("录像帧损坏或缺失","Bad or missing frame");
     } else if (j->cmd==LIST) {
         j->ok=catalog_ready || catalog(NULL);
-        if (!j->ok) j->message="读取目录失败";
+        if (!j->ok) j->message=TR("读取目录失败","Cannot list files");
     } else if (j->cmd==ITEM_BASE) {
         char file[48];
         path(file,j->id,"THM");
@@ -488,10 +489,10 @@ static void work(media_job_t *j)
         if (!j->ok) {
             path(file,j->id,"BMP");
             j->ok=j->preview=load_preview(file);
-            if (!j->ok) j->message="文件损坏或缺失";
+            if (!j->ok) j->message=TR("文件损坏或缺失","Bad or missing file");
         }
     } else if (j->cmd==PHOTO || csv_request(j->cmd)) {
-        if (last_id>=9999999) j->message="文件编号已满";
+        if (last_id>=9999999) j->message=TR("文件编号已满","No free file IDs");
         else if (space(j,j->cmd==PHOTO ? 320*1024 : 32768)) {
             j->id=++last_id;
             if (j->cmd==PHOTO) {
@@ -500,11 +501,11 @@ static void work(media_job_t *j)
                 j->ok=j->message!=NULL;
             } else j->ok=export_csv(j);
         }
-        if (!j->ok && !j->message) j->message="写卡失败 请检查空间";
+        if (!j->ok && !j->message) j->message=TR("写卡失败 请检查空间","Write failed. Check space");
     }
     if (media_port_mounted() && j->cmd!=FRAME_LOAD && j->cmd!=RECORD && !space(j,0)) {
         unmount();
-        j->message="存储卡读取失败";
+        j->message=TR("存储卡读取失败","SD read failed");
         j->ok=false;
     }
     j->mounted=media_port_mounted();
@@ -588,11 +589,11 @@ static void completed(app_t *a,const media_job_t *j)
     }
     if (j->ok && csv_request(j->cmd)) {
         static char saved[48];
-        snprintf(saved,sizeof saved,"已导出 T%07u.CSV",j->id);
+        snprintf(saved,sizeof saved,TR("已导出 T%07u.CSV","Saved T%07u.CSV"),j->id);
         app_notice(a,saved);
     } else if (j->ok && j->recovered) {
         static char recovered[48];
-        snprintf(recovered,sizeof recovered,"已恢复 %u 张照片",j->recovered);
+        snprintf(recovered,sizeof recovered,TR("已恢复 %u 张照片","Recovered %u photos"),j->recovered);
         app_notice(a,recovered);
     } else if (j->message && (j->cmd!=REMOUNT || !j->ok || a->page==STORAGE)) {
         // A successful automatic mount must not cover the launcher's tiles.
@@ -603,7 +604,7 @@ static void completed(app_t *a,const media_job_t *j)
     }
     if (j->cmd==RECORD) {
         a->starting=false;
-        if (!j->ok && !j->message) app_notice(a,"无法启动录像");
+        if (!j->ok && !j->message) app_notice(a,TR("无法启动录像","Cannot start video"));
     }
     if (j->cmd==RECORD && j->ok) {
         a->frozen=a->bar=false;
@@ -633,7 +634,7 @@ static void stage_photo(app_t *a,const thermal_t *visible)
     if (a->save_thm) sample_encode(&photo,a,visible,0);
     ui_snapshot(a,visible,bmp);
     a->photo_staged=true;
-    app_notice(a,"正在保存");
+    app_notice(a,TR("正在保存","Saving"));
 }
 
 // Keep the image from the release tick, not a newer one from the end of
@@ -646,7 +647,7 @@ static void pending_card_action(app_t *a,const thermal_t *visible)
     if (!a->mounted || !a->touch || a->page!=(capture ? HOME : ALBUM) ||
         (cmd==RECORD && a->live_missing)) {
         if (cmd==RECORD) a->starting=false;
-        if (capture && a->mounted) app_notice(a,"操作已取消");
+        if (capture && a->mounted) app_notice(a,TR("操作已取消","Cancelled"));
         a->photo_staged=false;
         a->storage_cmd=0;
         a->dirty=true;
@@ -662,7 +663,7 @@ void media_poll(app_t *a,const thermal_t *visible)
         factory_busy(a))) return;
     media_job_t job;
     if (!worker_ready) {
-        if (a->storage_cmd) app_notice(a,"存储缓冲区不可用");
+        if (a->storage_cmd) app_notice(a,TR("存储缓冲区不可用","No storage buffer"));
 #ifdef ESP_PLATFORM
         if (a->storage_cmd==SHARE_JOB) a->share=(share_ui_t){0};
 #endif
@@ -686,7 +687,7 @@ void media_poll(app_t *a,const thermal_t *visible)
             a->dirty=true;
         }
         a->written=written;
-        if (a->dropped!=dropped) { a->dropped=dropped; app_notice(a,"存储卡慢 录像丢帧"); }
+        if (a->dropped!=dropped) { a->dropped=dropped; app_notice(a,TR("存储卡慢 录像丢帧","Slow SD. Frames lost")); }
         if (!a->touch || !a->mounted || failures) a->stop_pending=true;
         if (a->stop_pending && !a->busy) a->storage_cmd=STOP_VIDEO;
     }
@@ -716,11 +717,11 @@ void media_poll(app_t *a,const thermal_t *visible)
     if (job.cmd==TREND_EXPORT) {
         job.trend=a->trend;
         job.trend_source=app_trend_source(a);
-        app_notice(a,"正在导出");
+        app_notice(a,TR("正在导出","Exporting"));
     }
     if (job.cmd==COMPARE_EXPORT) {
         job.comparison=thermal_compare(a->reviewing ? &loaded : visible,a->compare_points);
-        app_notice(a,"正在导出");
+        app_notice(a,TR("正在导出","Exporting"));
     }
     if (job.cmd==PHOTO) {
         job.save_thm=a->save_thm;
@@ -728,10 +729,10 @@ void media_poll(app_t *a,const thermal_t *visible)
         a->photo_staged=false;
     }
     if (job.cmd==REMOUNT) job.album.page=0;
-    if (job.cmd==RECORD) { publish_view(a); app_notice(a,"正在开始录像"); }
+    if (job.cmd==RECORD) { publish_view(a); app_notice(a,TR("正在开始录像","Starting video")); }
     if (job.cmd==STOP_VIDEO) {
         halt_producer();
-        app_notice(a,"正在结束录像");
+        app_notice(a,TR("正在结束录像","Finishing video"));
     }
 #ifdef ESP_PLATFORM
     if (job.cmd==SHARE_JOB) card_ftp_prepare();
@@ -747,6 +748,6 @@ void media_poll(app_t *a,const thermal_t *visible)
         if (job.cmd==FORMAT_JOB) a->page=STORAGE;
         if (job.cmd==RECORD) a->starting=false;
         a->busy=a->card_check=false;
-        app_notice(a,"存储任务繁忙 请重试");
+        app_notice(a,TR("存储任务繁忙 请重试","SD busy. Retry"));
     }
 }

@@ -1,7 +1,7 @@
 """Build the offline LCD simulator from the working firmware. Requires Zig 0.15."""
 import base64
 from pathlib import Path
-import re
+import sys
 import subprocess
 
 here = Path(__file__).resolve().parent
@@ -9,7 +9,9 @@ root = here.parent
 src = root / "src"
 build = root / ".pio" / "host" / "prototype"
 build.mkdir(parents=True, exist_ok=True)
-version = re.search(r'set\(PROJECT_VER "([^"]+)"\)', (root / "CMakeLists.txt").read_text())[1]
+sys.path.insert(0, str(root.parent / "tools/firmware-build"))
+from firmware_version import firmware_version
+version = firmware_version()
 major, minor, patch = map(int, version.split("."))
 
 core_sources = (src / "core_sources.txt").read_text(encoding="utf-8").splitlines()

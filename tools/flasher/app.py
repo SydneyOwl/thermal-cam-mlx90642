@@ -152,13 +152,13 @@ class App:
         card = self.card(19)
         line = self.row(card)
         self.label(line, "固件文件", 16, bold=True).pack(side="left")
-        self.label(line, "可拖入 ZIP / BIN", 12, MUTED).pack(side="left", padx=p(12))
+        self.label(line, "可拖入 USB ZIP", 12, MUTED).pack(side="left", padx=p(12))
         self.valid = self.label(line, "", 12, TEAL, True)
         self.valid.pack(side="right")
         line = self.row(card, 13)
         self.choose = self.button(line, "选择文件", self.browse)
         self.choose.pack(side="right")
-        self.filename = self.label(line, "拖入 ZIP 或 BIN 文件", 14, bold=True)
+        self.filename = self.label(line, "拖入 USB ZIP 文件", 14, bold=True)
         self.filename.pack(anchor="w")
         self.meta = self.label(line, "支持 USB 固件包、应用镜像和完整镜像", 12, MUTED)
         self.meta.pack(anchor="w", pady=(p(4), 0))
@@ -239,7 +239,7 @@ class App:
     def browse(self):
         file = filedialog.askopenfilename(parent=self.root, title="选择热像仪固件",
             initialdir=self.path.parent if self.path else release_dir(),
-            filetypes=[("热像仪固件", "*.zip *.bin"), ("USB 固件包", "*.zip"), ("BIN 镜像", "*.bin")])
+            filetypes=[("USB 固件包", "*.zip")])
         if file:
             self.load(Path(file))
 
@@ -325,8 +325,7 @@ class App:
         port, serial = self.ports[i]
         baud = self.baud.get()
         digest = self.image.fingerprint
-        detail = ("首次迁移将写入引导、分区表和空闲 OTA 槽，保留校准、设置和 SD 卡存档。"
-                  if self.image.bootloader else "写入应用并保留校准、设置和 SD 卡存档。")
+        detail = "写入空闲 OTA 槽，保留校准、设置和 SD 卡存档。"
         self.confirming = True
         try:
             ok = messagebox.askokcancel("确认升级", f"将 v{self.image.version} 写入 {port} 的热像仪？",

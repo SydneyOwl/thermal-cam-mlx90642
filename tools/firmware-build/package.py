@@ -4,10 +4,10 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import re
 import sys
 
 from build_mode import check_mode, destination as output_dir, select_mode
+from firmware_version import firmware_version
 
 TOOLS = Path(__file__).resolve().parents[1]
 ROOT = TOOLS.parent / "firmware"
@@ -15,12 +15,15 @@ sys.path.insert(0,str(TOOLS/"flasher"))
 from upgrade import APP, LIMIT, OTA_DATA, OTA_TABLE, PARTITIONS, SECTOR, app_version, check_image
 
 
-def package(pio, mode):
+def package(pio, mode, english=False):
     if pio:
-        build = Path(os.environ.get("PLATFORMIO_BUILD_DIR",str(ROOT/".pio/build")))/"es3x28p"
+        env = "es3x28p-en" if english else "es3x28p"
+        build = Path(os.environ.get("PLATFORMIO_BUILD_DIR",str(ROOT/".pio/build")))/env
     else:
         build = ROOT/"build"
     destination = output_dir(mode)
+    if english:
+        destination /= "en"
     if pio:
         destination /= "platformio"
     desc = json.loads((build/"project_description.json").read_text(encoding="utf-8"))
@@ -29,8 +32,7 @@ def package(pio, mode):
     if (desc["target"],desc["project_name"],args["flash_settings"]["flash_size"]) != (
             "esp32s3","mlx90642_es3x28p","16MB"):
         raise ValueError("Wrong target, project or flash size")
-    if (not re.fullmatch(r"\d{1,3}\.\d{1,3}\.\d{1,3}",version) or
-            f'set(PROJECT_VER "{version}")' not in (ROOT/"CMakeLists.txt").read_text()):
+    if version != firmware_version():
         raise ValueError("Stale or invalid project version")
     built_mode = (build/"rd_build_mode.txt").read_text(encoding="ascii").strip()
     if built_mode != mode:
@@ -51,6 +53,11 @@ def package(pio, mode):
     check_image(boot)
     check_image(app)
     check_mode(app, mode)
+    if pio:
+        zh = "正在检测探头".encode("utf-8") + b"\0"
+        en = b"Checking sensor\0"
+        if (zh in app, en in app) != (not english, english):
+            raise ValueError("Sensor prompt does not match the selected UI language")
     destination /= f"v{version}"
     destination.mkdir(parents=True,exist_ok=True)
     sums = []
@@ -66,6 +73,9 @@ def package(pio, mode):
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--platformio",action="store_true")
+    parser.add_argument("--english",action="store_true",help="Use the es3x28p-en PlatformIO build")
     select_mode(parser)
     options=parser.parse_args()
-    package(options.platformio,options.mode)
+    if options.english and not options.platformio:
+        parser.error("--english requires --platformio")
+    package(options.platformio,options.mode,options.english)

@@ -6,7 +6,7 @@ from zipfile import ZipFile
 import upgrade as u
 
 
-VERSION = "0.4.2"
+VERSION = "0.1.0"
 BASE = f"mlx90642-es3x28p-v{VERSION}"
 
 
@@ -35,14 +35,16 @@ def segment(app):
 
 APP = segment(True)
 BOOT = segment(False)
-FULL = (BOOT.ljust(u.PARTITIONS, b"\xff") + u.TABLE).ljust(u.APP, b"\xff") + APP
+FULL = (BOOT.ljust(u.PARTITIONS, b"\xff") + u.OTA_TABLE).ljust(u.APP, b"\xff") + APP
 
 
-def legacy_zip(folder):
-    name = BASE + "-full.bin"
+def usb_zip(folder, app=APP):
     path = folder / (BASE + "-usb.zip")
     with ZipFile(path, "w") as package:
-        package.writestr("VERSION.txt", VERSION)
-        package.writestr(name, FULL)
-        package.writestr("SHA256SUMS", f"{sha256(FULL).hexdigest()}  {name}\n")
+        hashes = []
+        for part, data in (("app", app), ("bootloader", BOOT), ("partitions", u.OTA_TABLE)):
+            name = f"{BASE}-{part}.bin"
+            package.writestr(name, data)
+            hashes.append(f"{sha256(data).hexdigest()}  {name}\n")
+        package.comment = "".join(hashes).encode("ascii")
     return path

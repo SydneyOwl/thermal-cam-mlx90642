@@ -1,5 +1,7 @@
 # MLX90642 远程调试接收端
 
+[English](README.en.md)
+
 Windows 双击 [DBG-Server.cmd](DBG-Server.cmd) 启动图形界面。命令行运行 `python dbgserver.py --bind 192.0.2.23 --port 8765`。本页的 `192.0.2.23` 是示例地址，请换成电脑与仪器同一子网的 IPv4。配对步骤和指令表见[固件说明](../../docs/connectivity.md#局域网远程调试)。
 
 ## Python 库

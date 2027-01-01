@@ -1,3 +1,4 @@
+#include "language.h"
 #include "ui.h"
 #include <ctype.h>
 #include <string.h>
@@ -9,15 +10,15 @@ const char *const wifi_keys[2][2]={
 
 const char *wifi_status(wifi_state_t link)
 {
-    static const char *const names[]={"已关闭","连接中","已连接","未连接"};
+    static const char *const names[]={TR("已关闭","Off"),TR("连接中","Joining"),TR("已连接","Online"),TR("未连接","Offline")};
     return names[link];
 }
 
 const char *wifi_issue(wifi_issue_t error)
 {
     static const char *const messages[]={
-        "","密码至少需要 8 位","密码错误 请重试","网络不可用","64 位密钥须为十六进制",
-        "扫描失败 请重试","Wi-Fi 初始化失败","无法保存 Wi-Fi 设置"
+        "",TR("密码至少需要 8 位","Use at least 8 characters"),TR("密码错误 请重试","Wrong password. Retry"),TR("网络不可用","Network unavailable"),TR("64 位密钥须为十六进制","64 chars must be hex"),
+        TR("扫描失败 请重试","Scan failed. Retry"),TR("Wi-Fi 初始化失败","Wi-Fi init failed"),TR("无法保存 Wi-Fi 设置","Cannot save Wi-Fi")
     };
     return messages[error];
 }
@@ -25,8 +26,8 @@ const char *wifi_issue(wifi_issue_t error)
 const char *ota_status(ota_state_t update)
 {
     static const char *const names[]={
-        "检查更新","正在检查","已是最新版本","发现新版本","更新失败","正在准备安装","正在下载",
-        "正在校验","正在写入","正在重启","启动自检","更新成功","已回退到原版本","已取消下载"
+        TR("检查更新","Check"),TR("正在检查","Checking"),TR("已是最新版本","Up to date"),TR("发现新版本","Update found"),TR("更新失败","Update failed"),TR("正在准备安装","Preparing install"),TR("正在下载","Downloading"),
+        TR("正在校验","Verifying"),TR("正在写入","Writing"),TR("正在重启","Restarting"),TR("启动自检","Boot test"),TR("更新成功","Updated"),TR("已回退到原版本","Rolled back"),TR("已取消下载","Download cancelled")
     };
     return names[update];
 }
@@ -34,19 +35,19 @@ const char *ota_status(ota_state_t update)
 const char *ota_issue(ota_issue_t error)
 {
     static const char *const messages[]={
-        "","未连接 Wi-Fi","更新服务拒绝访问","连接中断 下载失败","签名或镜像校验失败","此版本自检失败，已跳过",
-        "未配置更新密钥","无法同步时间","更新服务暂不可用","升级分区不可用","写入失败 请重试","请等待设备空闲",
-        "安装中断 可重新检查","可用内存不足","网络请求超时","证书校验失败"
+        "",TR("未连接 Wi-Fi","Wi-Fi offline"),TR("更新服务拒绝访问","Update access denied"),TR("连接中断 下载失败","Download interrupted"),TR("签名或镜像校验失败","Bad signature or image"),TR("此版本自检失败，已跳过","Skipped failed version"),
+        TR("未配置更新密钥","Update key missing"),TR("无法同步时间","Time sync failed"),TR("更新服务暂不可用","Service unavailable"),TR("升级分区不可用","No update slot"),TR("写入失败 请重试","Write failed. Retry"),TR("请等待设备空闲","Device busy. Wait"),
+        TR("安装中断 可重新检查","Interrupted. Check again"),TR("可用内存不足","Low memory"),TR("网络请求超时","Network timeout"),TR("证书校验失败","Certificate error")
     };
     return messages[error];
 }
 
 const char *network_page_name(page_t page)
 {
-    if (page==BACKUP_STATUS) return "备份与还原";
+    if (page==BACKUP_STATUS) return TR("备份与还原","Backup & restore");
     static const char *const names[]={
-        "联网与更新","Wi-Fi 设置","选择网络","输入 Wi-Fi 密码","忘记网络",
-        "固件更新","版本说明","确认安装","远程调试","电脑地址","设备配对"
+        TR("联网与更新","Network"),TR("Wi-Fi 设置","Wi-Fi"),TR("选择网络","Pick network"),TR("输入 Wi-Fi 密码","Wi-Fi password"),TR("忘记网络","Forget network"),
+        TR("固件更新","Update"),TR("版本说明","Release notes"),TR("确认安装","Install update"),TR("远程调试","Remote debug"),TR("电脑地址","PC address"),TR("设备配对","Pair device")
     };
     return names[page-NETWORK_SETTINGS];
 }

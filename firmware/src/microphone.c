@@ -1,3 +1,4 @@
+#include "language.h"
 #include "microphone.h"
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
@@ -147,7 +148,7 @@ unsigned instrument_ui(app_t *a)
     bool page=a->page==SPECTRUM && a->touch && !a->recording;
     if (page && !v->data && !v->error) {
         if (results) v->data=heap_caps_calloc(1,sizeof *v->data,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
-        if (!v->data) v->error="频谱内存不足";
+        if (!v->data) v->error=TR("频谱内存不足","Low memory for FFT");
     }
     unsigned mode=app_instrument_mode(a);
     unsigned ticket=atomic_load(&request);
@@ -222,11 +223,11 @@ mode_result_t instrument_poll(const sensor_t *online, uint32_t now, unsigned *ge
     if (mode==PAUSED_MODE && rc==MODE_OK) return PAUSE_READY;
     output.ticket=ticket;
     output.error=NULL;
-    if (rc==SLEEP_FAILED) output.error=mode==PAUSED_MODE ? "探头休眠失败" : "探头休眠失败 麦克风未开";
-    else if (rc==MIC_FAILED) output.error="麦克风启动失败";
+    if (rc==SLEEP_FAILED) output.error=mode==PAUSED_MODE ? TR("探头休眠失败","Sensor sleep failed") : TR("探头休眠失败 麦克风未开","Sleep failed. Mic off");
+    else if (rc==MIC_FAILED) output.error=TR("麦克风启动失败","Mic start failed");
     else if (instrument.listening && !receive_audio(now)) {
         instrument_switch(&instrument,PAUSED_MODE,online,now);
-        output.error="麦克风没有有效数据";
+        output.error=TR("麦克风没有有效数据","No valid mic data");
     }
     if (output.error) {
         failed=ticket;

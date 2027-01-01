@@ -1,3 +1,4 @@
+#include "language.h"
 #include "ui.h"
 #include <math.h>
 #include <stdio.h>
@@ -101,7 +102,7 @@ static void battery_label(int x, int y, battery_t battery)
             rect(x+3,y+4,15,9,BG);
             rect(x+4,y+5,8,7,CHARGE_MINT);
         }
-        text_left(x+25,y+9,"充电中",CHARGE_MINT);
+        text_left(x+25,y+9,TR("充电中","Charging"),CHARGE_MINT);
         return;
     }
     char buf[16];
@@ -143,7 +144,7 @@ void ui_status(const char *reason, bool retry, battery_t battery)
     text(160,85,reason,retry ? AMBER : WHITE);
     centered(160,123,"SDA 16   SCL 15",2,WHITE);
     centered(160,165,"I2C   0X66 / 0X33",1,MUTE);
-    text(160,210,retry ? "请检查接线 正在重试" : "正在等待首帧",MUTE);
+    text(160,210,retry ? TR("请检查接线 正在重试","Check wiring. Retrying") : TR("正在等待首帧","Waiting for first frame"),MUTE);
 }
 
 #include "font.inc"
@@ -236,11 +237,11 @@ static void draw_charge_prompt(app_t *a,int header_h)
     for (int i=header_h*WIDTH;i<HEIGHT*WIDTH;i++) fb[i]=(fb[i]&0xf7de)>>1;
     rect(32,76,256,112,0x430e);
     rect(33,77,254,110,0x1105);
-    text(160,97,"充电时休眠？",WHITE);
-    text(160,118,"休眠后继续充电",MUTE);
+    text(160,97,TR("充电时休眠？","Sleep while charging?"),WHITE);
+    text(160,118,TR("休眠后继续充电","Charging will continue"),MUTE);
     a->count=0;
-    button(a,CHARGE_CONTINUE,43,132,114,44,"继续使用");
-    button(a,CHARGE_SLEEP,163,132,114,44,"休眠充电");
+    button(a,CHARGE_CONTINUE,43,132,114,44,TR("继续使用","Stay on"));
+    button(a,CHARGE_SLEEP,163,132,114,44,TR("休眠充电","Sleep"));
 }
 
 static void top(app_t *a);
@@ -254,19 +255,19 @@ static void draw_fault(app_t *a, const char *reason, int recover_hz)
     rect(12,40,296,1,MUTE);
     text(160,85,reason,AMBER);
     char buf[48];
-    if (recover_hz) snprintf(buf,sizeof buf,"%d Hz 正在重试",a->hz);
-    text(160,124,a->waiting ? "正在切档 请保持供电" :
-         a->notice ? a->notice : recover_hz ? buf : "正在等待新热帧",MUTE);
+    if (recover_hz) snprintf(buf,sizeof buf,TR("%d Hz 正在重试","%d Hz retrying"),a->hz);
+    text(160,124,a->waiting ? TR("正在切档 请保持供电","Switching. Keep power on") :
+         a->notice ? a->notice : recover_hz ? buf : TR("正在等待新热帧","Waiting for new frame"),MUTE);
     if (a->waiting || a->apply || a->recording || a->starting ||
         a->stop_pending || !a->touch) return;
     bool can_recover=recover_hz && recover_hz!=a->hz;
 #ifdef UI_NETWORK
-    button(a,NET_RECOVERY,can_recover ? 160 : 4,177,can_recover ? 156 : 312,54,"联网与更新");
+    button(a,NET_RECOVERY,can_recover ? 160 : 4,177,can_recover ? 156 : 312,54,TR("联网与更新","Network"));
 #endif
     if (!can_recover) return;
     a->recover_hz=recover_hz;
-    text(160,151,"切档会写入探头 请保持供电",AMBER);
-    snprintf(buf,sizeof buf,"恢复 %d Hz",recover_hz);
+    text(160,151,TR("切档会写入探头 请保持供电","Writing sensor. Keep power on"),AMBER);
+    snprintf(buf,sizeof buf,TR("恢复 %d Hz","Restore %d Hz"),recover_hz);
     button(a,RECOVER_RATE,4,177,156,54,buf);
 }
 
@@ -283,20 +284,20 @@ static void calibration_screen(app_t *a)
     int step=a->cal.step;
     if (step>=CAL_REVIEW) {
         bool clear=step==CAL_CLEAR;
-        text(160,34,"触摸校准",CYAN);
-        text(160,87,clear ? "清除已保存的校准？" : "中心验证通过",WHITE);
+        text(160,34,TR("触摸校准","Touch setup"),CYAN);
+        text(160,87,clear ? TR("清除已保存的校准？","Clear saved calibration?") : TR("中心验证通过","Center test passed"),WHITE);
         text(160,124,a->notice ? a->notice :
-             clear ? "保存后使用默认触摸坐标" : "保存后立即生效",a->notice ? AMBER : MUTE);
-        button(a,BACK,4,174,102,58,"取消");
-        button(a,CAL_START,108,174,104,58,"重新校准");
-        button(a,CAL_SAVE,214,174,102,58,"保存");
+             clear ? TR("保存后使用默认触摸坐标","Save to use default coordinates") : TR("保存后立即生效","Changes apply on save"),a->notice ? AMBER : MUTE);
+        button(a,BACK,4,174,102,58,TR("取消","Cancel"));
+        button(a,CAL_START,108,174,104,58,TR("重新校准","Redo"));
+        button(a,CAL_SAVE,214,174,102,58,TR("保存","Save"));
         return;
     }
     char buf[40];
-    snprintf(buf,sizeof buf,"触摸校准  %d / 5",step+1);
+    snprintf(buf,sizeof buf,TR("触摸校准  %d / 5","Touch setup  %d / 5"),step+1);
     text(160,32,buf,CYAN);
-    const char *hint=step==4 ? "轻点中心十字验证" : "请轻点十字中心";
-    if (a->cal.retry) hint=step==4 ? "请重新轻点中心" : "请补点亮起的十字";
+    const char *hint=step==4 ? TR("轻点中心十字验证","Tap center cross to verify") : TR("请轻点十字中心","Tap center of cross");
+    if (a->cal.retry) hint=step==4 ? TR("请重新轻点中心","Tap center again") : TR("请补点亮起的十字","Tap the lit cross");
     text(160,75,a->notice ? a->notice : hint,a->notice || a->cal.retry ? AMBER : WHITE);
     touch_point_t p=cal_targets[step];
     uint16_t color=a->pressed==CAL_POINT ? WHITE : CYAN;
@@ -305,8 +306,8 @@ static void calibration_screen(app_t *a)
     rect(p.x-3,p.y-3,7,7,BG);
     rect(p.x-1,p.y-1,3,3,AMBER);
     area(a,CAL_POINT,p.x-CAL_RADIUS,p.y-CAL_RADIUS,2*CAL_RADIUS+1,2*CAL_RADIUS+1);
-    button(a,BACK,67,181,82,52,"取消");
-    button(a,CAL_RESET,151,181,102,52,"清除校准");
+    button(a,BACK,67,181,82,52,TR("取消","Cancel"));
+    button(a,CAL_RESET,151,181,102,52,TR("清除校准","Clear"));
 }
 
 static void cell(app_t *a, int index, int action, const char *name)
@@ -315,11 +316,11 @@ static void cell(app_t *a, int index, int action, const char *name)
 }
 
 static const char *titles[]={
-    [THERMAL_SETTINGS]="热像设置", [DISPLAY]="热像显示", [STORAGE]="存储管理", [SETTINGS]="系统设置",
-    [INFO]="设备信息", [REVIEW_TOOLS]="复测", [MAINTENANCE]="系统维护", [SCREEN_SETTINGS]="屏幕与待机"
+    [THERMAL_SETTINGS]=TR("热像设置","Thermal"), [DISPLAY]=TR("热像显示","Display"), [STORAGE]=TR("存储管理","Storage"), [SETTINGS]=TR("系统设置","Settings"),
+    [INFO]=TR("设备信息","Device info"), [REVIEW_TOOLS]=TR("复测","Review"), [MAINTENANCE]=TR("系统维护","Maintenance"), [SCREEN_SETTINGS]=TR("屏幕与待机","Screen")
 };
-static const char *options[OPT_COUNT]={[PALETTE]="配色",[RANGE]="色标",[SMOOTH]="降噪",[MARKERS]="冷热标记",[ISO]="等温高亮"};
-static const char *colors[]={"铁红","彩虹","白热","黑热","熔岩"};
+static const char *options[OPT_COUNT]={[PALETTE]=TR("配色","Palette"),[RANGE]=TR("色标","Scale"),[SMOOTH]=TR("降噪","Denoise"),[MARKERS]=TR("冷热标记","Markers"),[ISO]=TR("等温高亮","Highlight")};
+static const char *colors[]={TR("铁红","Iron"),TR("彩虹","Rainbow"),TR("白热","White"),TR("黑热","Black"),TR("熔岩","Lava")};
 
 enum { HEADER=0x10c4, INK=0xf7bf, SUB=0xadf9, RULE=0x2187, MINT=0x5f5b,
        FOCUS=0x1145, DIM=0x7473, WARN=0xfe09, HEADER_H=36 };
@@ -336,33 +337,33 @@ typedef struct {
 
 static const struct { page_t page; settings_row_t rows[6]; } menus[]={
     {THERMAL_SETTINGS,{
-        {PAGE_BASE+MEASURE,"测温","选点、区域、趋势"},
-        {PAGE_BASE+DISPLAY,"热像显示","配色、色标、镜像"},
+        {PAGE_BASE+MEASURE,TR("测温","Measure"),TR("选点、区域、趋势","Spot, area, trend")},
+        {PAGE_BASE+DISPLAY,TR("热像显示","Display"),TR("配色、色标、镜像","Colors, scale, flip")},
         {.action=EDIT_BASE+RATE}, {.action=EDIT_BASE+SAVE_THM},
-        {RESET_OPEN,"重置热像设置","保留照片与录像"}
+        {RESET_OPEN,TR("重置热像设置","Reset thermal"),TR("保留照片与录像","Keep files")}
     }},
     {DISPLAY,{
         {.action=EDIT_BASE+PALETTE}, {.action=EDIT_BASE+RANGE}, {.action=EDIT_BASE+SMOOTH},
         {.action=EDIT_BASE+ISO}, {.action=EDIT_BASE+MIRROR}, {.action=EDIT_BASE+REFRESH_MODE}
     }},
     {SETTINGS,{
-        {PAGE_BASE+SCREEN_SETTINGS,"屏幕与待机","亮度、旋转、待机"},
+        {PAGE_BASE+SCREEN_SETTINGS,TR("屏幕与待机","Screen"),TR("亮度、旋转、待机","Light, rotate, sleep")},
 #ifdef UI_NETWORK
-        {NET_OPEN,"联网与更新","Wi-Fi、更新、备份"},
+        {NET_OPEN,TR("联网与更新","Network"),TR("Wi-Fi、更新、备份","Wi-Fi, OTA, backup")},
 #endif
-        {PAGE_BASE+STORAGE,"存储管理","传输、弹出、格式化"},
-        {DIAG_OPEN,"电池诊断","电压与波动"},
-        {MAINTENANCE_OPEN,"系统维护","校准、调试、重置"}
+        {PAGE_BASE+STORAGE,TR("存储管理","Storage"),TR("传输、弹出、格式化","FTP, eject, format")},
+        {DIAG_OPEN,TR("电池诊断","Battery"),TR("电压与波动","Voltage, ripple")},
+        {MAINTENANCE_OPEN,TR("系统维护","Maintenance"),TR("校准、调试、重置","Touch, debug, reset")}
     }},
     {SCREEN_SETTINGS,{
         {.action=EDIT_BASE+LIGHT}, {.action=EDIT_BASE+ROTATE}, {.action=EDIT_BASE+DIM_DELAY}, {.action=EDIT_BASE+STANDBY_DELAY}
     }},
     {MAINTENANCE,{
-        {SHOW_INFO,"设备信息","固件、探头、存储卡"}, {CAL_START,"触摸校准",NULL},
+        {SHOW_INFO,TR("设备信息","Device info"),TR("固件、探头、存储卡","Version, sensor, SD")}, {CAL_START,TR("触摸校准","Touch setup"),NULL},
 #ifdef UI_NETWORK
-        {REMOTE_OPEN,"远程调试","地址、配对、连接"},
+        {REMOTE_OPEN,TR("远程调试","Remote debug"),TR("地址、配对、连接","Host, pair, link")},
 #endif
-        {.action=EDIT_BASE+DEBUG_MODE}, {FACTORY_OPEN,"恢复出厂设置","保留存档"}
+        {.action=EDIT_BASE+DEBUG_MODE}, {FACTORY_OPEN,TR("恢复出厂设置","Factory reset"),TR("保留存档","Keep files")}
     }}
 };
 
@@ -383,7 +384,7 @@ const char *setting_summary(const app_t *a,int action)
 {
     if (action==CAL_START) {
         const touch_map_t *m=&a->mapping;
-        return m->left || m->right || m->top || m->bottom ? "已校准" : "默认";
+        return m->left || m->right || m->top || m->bottom ? TR("已校准","Calibrated") : TR("默认","Default");
     }
     if (action<EDIT_BASE || action>=EDIT_BASE+OPT_COUNT) {
         int count;
@@ -410,12 +411,12 @@ static void chevron(int x,int y,int dir,uint16_t color)
 
 static void back_button(app_t *a,int width,int height)
 {
-    labeled_area(a,BACK,0,0,width,height,"返回");
+    labeled_area(a,BACK,0,0,width,height,TR("返回","Back"));
     int cy=height/2-1;
     rect(0,0,width,height,a->pressed==BACK ? FOCUS : HEADER);
     if (height==HEADER_H) rect(0,height-1,width,1,RULE);
     chevron(14,cy,-1,MINT);
-    text_left(22,cy,"返回",MINT);
+    text_left(22,cy,TR("返回","Back"),MINT);
 }
 
 static void page_header(app_t *a,const char *title)
@@ -429,49 +430,49 @@ static void page_header(app_t *a,const char *title)
 static void measurement_menu(app_t *a)
 {
     static const int actions[]={CENTER,SPOT,REGION,COMPARE_OPEN};
-    static const char *titles[]={"中心","点测","区域","两点温差"};
-    static const char *notes[]={"2×2 均值","原始测温点","最低 平均 最高","B 点减 A 点"};
+    static const char *titles[]={TR("中心","Center"),TR("点测","Spot"),TR("区域","Area"),TR("两点温差","Delta")};
+    static const char *notes[]={TR("2×2 均值","2×2 mean"),TR("原始测温点","Raw pixel"),TR("最低 平均 最高","Min avg max"),TR("B 点减 A 点","B minus A")};
     int active=a->corner>=0 ? REGION : a->spot>=0 ? SPOT : CENTER;
-    page_header(a,"测温");
-    button(a,EDIT_BASE+MARKERS,226,0,94,HEADER_H,"冷热标记");
+    page_header(a,TR("测温","Measure"));
+    button(a,EDIT_BASE+MARKERS,226,0,94,HEADER_H,TR("冷热标记","Markers"));
     for (int i=0;i<4;++i) {
         int x=8+154*(i%2), y=44+66*(i/2);
         button(a,actions[i],x,y,150,60,titles[i]);
         if (actions[i]==active) rect(x+2,y+2,3,56,MINT);
         text(x+75,y+48,notes[i],actions[i]==active ? MINT : SUB);
     }
-    button(a,TREND_OPEN,8,180,150,52,"温度趋势");
-    button(a,WATCH_OPEN,162,180,150,52,"高温监测");
+    button(a,TREND_OPEN,8,180,150,52,TR("温度趋势","Trend"));
+    button(a,WATCH_OPEN,162,180,150,52,TR("高温监测","High alert"));
 }
 
 static void album_screen(app_t *a)
 {
     const album_t *album=&a->album;
     bool available=a->mounted && app_card_slot_free(a);
-    static const char *filters[]={"全部","照片","录像"};
-    static const char *empty[]={"暂无存档","暂无照片","暂无录像"};
-    page_header(a,"相册");
+    static const char *filters[]={TR("全部","All"),TR("照片","Photo"),TR("录像","Video")};
+    static const char *empty[]={TR("暂无存档","No files"),TR("暂无照片","No photos"),TR("暂无录像","No videos")};
+    page_header(a,TR("相册","Album"));
     for (unsigned i=0;i<sizeof filters/sizeof *filters;++i) {
         int x=6+103*i;
         button(a,available ? ALBUM_FILTER_ALL+i : NONE,x,40,102,38,filters[i]);
         if (album->filter==i) rect(x+2,74,98,2,MINT);
     }
     if (!a->mounted) {
-        text(160,130,"未检测到存储卡",SUB);
+        text(160,130,TR("未检测到存储卡","No SD card"),SUB);
         return;
     }
-    if (!album->files[0].id) text(160,130,available ? empty[album->filter] : "读取中",SUB);
+    if (!album->files[0].id) text(160,130,available ? empty[album->filter] : TR("读取中","Loading"),SUB);
     char title[36];
     for (int i=0;i<PAGE_SIZE && album->files[i].id;++i) {
         const entry_t *file=&album->files[i];
         int y=81+i*37;
-        snprintf(title,sizeof title,"%s  %07u",file->video ? "录像" : "照片",file->id);
+        snprintf(title,sizeof title,"%s  %07u",file->video ? TR("录像","Video") : TR("照片","Photo"),file->id);
         button(a,available ? ITEM_BASE+i : NONE,6,y,308,37,title);
         chevron(293,y+18,1,DIM);
     }
     unsigned pages=album_pages(album);
-    button(a,available && album->page ? PREV_PAGE : NONE,6,194,104,44,"上一页");
-    button(a,available && album->page+1<pages ? NEXT_PAGE : NONE,210,194,104,44,"下一页");
+    button(a,available && album->page ? PREV_PAGE : NONE,6,194,104,44,TR("上一页","Prev"));
+    button(a,available && album->page+1<pages ? NEXT_PAGE : NONE,210,194,104,44,TR("下一页","Next"));
     if (pages) {
         snprintf(title,sizeof title,"%u / %u",album->page+1,pages);
         text(160,216,title,SUB);
@@ -505,31 +506,31 @@ static void reset_screen(app_t *a)
 {
     rect(0,0,WIDTH,HEADER_H-1,HEADER);
     rect(0,HEADER_H-1,WIDTH,1,RULE);
-    text(160,17,"重置热像设置？",INK);
-    text(160,60,"测温、显示、刷新档位和照片格式",INK);
-    text(160,85,"将恢复默认值。",INK);
-    text(160,114,"保留系统设置、照片和录像",MINT);
+    text(160,17,TR("重置热像设置？","Reset thermal settings?"),INK);
+    text(160,60,TR("测温、显示、刷新档位和照片格式","Measure, display, rate and"),INK);
+    text(160,85,TR("将恢复默认值。","photo type return to defaults."),INK);
+    text(160,114,TR("保留系统设置、照片和录像","System settings and files stay"),MINT);
     // A repeated tap on the original row (y >= 199) must never confirm.
-    button(a,BACK,14,139,142,52,"取消");
-    button(a,RESET_PREFS,164,139,142,52,"确认重置");
+    button(a,BACK,14,139,142,52,TR("取消","Cancel"));
+    button(a,RESET_PREFS,164,139,142,52,TR("确认重置","Reset"));
 }
 
 static void factory_screen(app_t *a)
 {
     rect(0,0,WIDTH,HEADER_H-1,HEADER);
     rect(0,HEADER_H-1,WIDTH,1,RULE);
-    text(160,17,"恢复出厂设置",INK);
+    text(160,17,TR("恢复出厂设置","Factory reset"),INK);
     if (factory_busy(a)) {
-        text(160,104,"正在恢复",INK);
-        text(160,143,"请保持供电",WARN);
+        text(160,104,TR("正在恢复","Restoring"),INK);
+        text(160,143,TR("请保持供电","Keep power on"),WARN);
         return;
     }
-    text(160,66,"清除触摸校准和设备设置",INK);
-    text(160,97,"清除 Wi-Fi 和调试配对",INK);
-    text(160,128,"保留 SD 卡存档",MINT);
-    text(160,161,a->factory==FACTORY_FAILED ? "恢复未完成 请重试" : "确认后设备会重启",WARN);
-    button(a,BACK,4,192,156,44,"取消");
-    button(a,app_factory_ready(a)?FACTORY_CONFIRM:NONE,160,192,156,44,"确认恢复");
+    text(160,66,TR("清除触摸校准和设备设置","Clears touch and settings"),INK);
+    text(160,97,TR("清除 Wi-Fi 和调试配对","Clears Wi-Fi and debug pairing"),INK);
+    text(160,128,TR("保留 SD 卡存档","SD files stay"),MINT);
+    text(160,161,a->factory==FACTORY_FAILED ? TR("恢复未完成 请重试","Reset failed. Retry") : TR("确认后设备会重启","Device will restart"),WARN);
+    button(a,BACK,4,192,156,44,TR("取消","Cancel"));
+    button(a,app_factory_ready(a)?FACTORY_CONFIRM:NONE,160,192,156,44,TR("确认恢复","Reset"));
 }
 
 static void settings_detail(app_t *a)
@@ -540,9 +541,9 @@ static void settings_detail(app_t *a)
     int selected=setting_index(a,a->option,true);
     area(a,BACK,0,0,68,HEADER_H);
     area(a,APPLY,252,0,68,HEADER_H);
-    text_left(13,17,"取消",SUB);
+    text_left(13,17,TR("取消","Cancel"),SUB);
     text(160,17,s->title,INK);
-    text_right(307,17,"保存",MINT);
+    text_right(307,17,TR("保存","Save"),MINT);
     for (int i=0;i<MAX_CHOICES && s->choices[i].label;++i,y+=h) {
         const choice_t *c=&s->choices[i];
         int mid=y+h/2;
@@ -558,21 +559,21 @@ static void settings_detail(app_t *a)
         else if (c->note) text_right(WIDTH-48,mid,c->note,c->value==16 ? WARN : SUB);
         rect(14,y+h-1,WIDTH-28,1,RULE);
     }
-    if (photo) text(160,y+23,"仅影响新照片，录像不变",SUB);
-    if (a->option==RATE) text(160,y+23,"修改档位时请保持供电",SUB);
+    if (photo) text(160,y+23,TR("仅影响新照片，录像不变","New photos only. Video unchanged"),SUB);
+    if (a->option==RATE) text(160,y+23,TR("修改档位时请保持供电","Keep power on during changes"),SUB);
 }
 
 static void describe(char *b,size_t n,option_t key,const prefs_t *p)
 {
     const char *s=NULL;
     switch (key) {
-        case MARKERS: s=p->markers==0?"热点":p->markers==1?"冷热":"关闭"; break;
+        case MARKERS: s=p->markers==0?TR("热点","Hot"):p->markers==1?TR("冷热","Both"):TR("关闭","Off"); break;
         case ISO:
-            if (p->iso) { snprintf(b,n,"%d°C 以上",p->iso); return; }
-            s="关闭"; break;
+            if (p->iso) { snprintf(b,n,TR("%d°C 以上","From %d°C"),p->iso); return; }
+            s=TR("关闭","Off"); break;
         case PALETTE: s=colors[p->color]; break;
-        case RANGE: s=p->range==1?"锁定":p->range==2?"手动":"自动"; break;
-        case SMOOTH: s=p->smooth?"开启":"关闭"; break;
+        case RANGE: s=p->range==1?TR("锁定","Lock"):p->range==2?TR("手动","Manual"):TR("自动","Auto"); break;
+        case SMOOTH: s=p->smooth?TR("开启","On"):TR("关闭","Off"); break;
         default: s="—"; break;
     }
     snprintf(b,n,"%s",s);
@@ -584,7 +585,7 @@ static void editor(app_t *a)
     option_t key=a->option;
     describe(old,sizeof old,key,&a->prefs);
     describe(newval,sizeof newval,key,&a->draft);
-    snprintf(buf,sizeof buf,"当前 %s",old);
+    snprintf(buf,sizeof buf,TR("当前 %s","Now %s"),old);
     text(160,52,buf,MUTE);
     text(160,91,newval,WHITE);
     button(a,LESS,12,67,64,48,"-");
@@ -601,11 +602,11 @@ static void editor(app_t *a)
         ui_palette(preview,a->draft.color);
         for (int i=0;i<256;++i) rect(32+i,132,1,22,preview[i]);
     } else if (key==SMOOTH) {
-        text(160,136,"平滑热图，减少颗粒感",SUB);
-        text(160,159,"测温读数和等温高亮不变",SUB);
+        text(160,136,TR("平滑热图，减少颗粒感","Smooth out grain"),SUB);
+        text(160,159,TR("测温读数和等温高亮不变","Readings and highlights stay"),SUB);
     }
-    button(a,BACK,4,183,154,54,"取消");
-    button(a,APPLY,162,183,154,54,"确定");
+    button(a,BACK,4,183,154,54,TR("取消","Cancel"));
+    button(a,APPLY,162,183,154,54,TR("确定","OK"));
 }
 
 static void disk(int cx,int cy,int radius,int inner,uint16_t color)
@@ -672,17 +673,17 @@ static void wifi_password(app_t *a)
     network_line(n->aps[n->selected].ssid,220,ssid);
     text_left(14,51,ssid,MINT);
     if (connecting) {
-        text(160,113,"正在连接 Wi-Fi",INK);
+        text(160,113,TR("正在连接 Wi-Fi","Connecting to Wi-Fi"),INK);
         return;
     }
-    button(a,WIFI_SHOW,244,36,72,30,n->reveal ? "隐藏" : "显示");
+    button(a,WIFI_SHOW,244,36,72,30,n->reveal ? TR("隐藏","Hide") : TR("显示","Show"));
     rect(4,66,312,28,FOCUS);
     char field[27],count[16];
     size_t len=strlen(n->password), shown=len>26 ? 26 : len;
     if (n->reveal) memcpy(field,n->password+len-shown,shown);
     else memset(field,'*',shown);
     field[shown]=0;
-    text_left(13,80,len ? field : "网络密码",len ? INK : SUB);
+    text_left(13,80,len ? field : TR("网络密码","Password"),len ? INK : SUB);
     snprintf(count,sizeof count,"%u/%u",(unsigned)len,(unsigned)WIFI_PASS_MAX);
     text_right(306,80,count,SUB);
     if (n->wifi_error) text_left(10,102,wifi_issue(n->wifi_error),WARN);
@@ -698,11 +699,11 @@ static void wifi_password(app_t *a)
         }
     }
     button(a,WIFI_MODE,4,206,78,32,n->symbols ? "ABC" : "123");
-    button(a,WIFI_CASE,82,206,78,32,n->symbols ? (n->alternate ? "符号 1" : "符号 2") :
-        n->alternate ? "小写" : "大写");
-    button(a,WIFI_SPACE,160,206,78,32,"空格");
-    button(a,WIFI_DELETE,238,206,78,32,"删除");
-    button(a,WIFI_CONNECT,236,0,84,36,"保存连接");
+    button(a,WIFI_CASE,82,206,78,32,n->symbols ? (n->alternate ? TR("符号 1","Sym 1") : TR("符号 2","Sym 2")) :
+        n->alternate ? TR("小写","abc") : TR("大写","ABC"));
+    button(a,WIFI_SPACE,160,206,78,32,TR("空格","Space"));
+    button(a,WIFI_DELETE,238,206,78,32,TR("删除","Del"));
+    button(a,WIFI_CONNECT,236,0,84,36,TR("保存连接","Join"));
 }
 
 static void network_progress(unsigned progress)
@@ -719,7 +720,7 @@ static void ota_screen(app_t *a)
     network_ui_t *n=&a->network;
     char version[24];
     snprintf(version,sizeof version,"v%s",a->version);
-    text_left(14,56,"当前版本",SUB);
+    text_left(14,56,TR("当前版本","Version"),SUB);
     text_right(306,56,version,INK);
     rect(14,74,292,1,RULE);
     bool error=n->update==OTA_FAILED || n->update==OTA_ROLLED_BACK;
@@ -728,44 +729,44 @@ static void ota_screen(app_t *a)
         case OTA_AVAILABLE:
             snprintf(version,sizeof version,"v%s",n->candidate);
             text(160,142,version,INK);
-            network_footer(a,OTA_DETAILS,"版本说明",OTA_ASK,"继续安装");
+            network_footer(a,OTA_DETAILS,TR("版本说明","Release notes"),OTA_ASK,TR("继续安装","Continue"));
             break;
         case OTA_CHECKING:
-            text(160,146,"正在查询版本",SUB);
+            text(160,146,TR("正在查询版本","Checking version"),SUB);
             break;
         case OTA_PREPARING:
-            text(160,146,"正在暂停采集",SUB);
+            text(160,146,TR("正在暂停采集","Pausing capture"),SUB);
             break;
         case OTA_DOWNLOADING: case OTA_WRITING: {
             network_progress(n->progress);
-            if (n->update==OTA_DOWNLOADING) network_footer(a,OTA_CANCEL,"取消下载",NONE,NULL);
-            else text(160,180,"请保持供电",SUB);
+            if (n->update==OTA_DOWNLOADING) network_footer(a,OTA_CANCEL,TR("取消下载","Cancel"),NONE,NULL);
+            else text(160,180,TR("请保持供电","Keep power on"),SUB);
             break;
         }
         case OTA_VERIFYING: case OTA_RESTARTING: case OTA_SELF_TEST:
-            text(160,134,"请保持供电",INK);
-            text(160,171,"此阶段不可取消",SUB);
+            text(160,134,TR("请保持供电","Keep power on"),INK);
+            text(160,171,TR("此阶段不可取消","Cannot cancel now"),SUB);
             break;
         case OTA_ROLLED_BACK:
-            text(160,133,"启动自检失败",WARN);
-            text(160,160,"校准、设置和 SD 卡存档保留",INK);
-            network_footer(a,BACK,"完成",NONE,NULL);
+            text(160,133,TR("启动自检失败","Boot test failed"),WARN);
+            text(160,160,TR("校准、设置和 SD 卡存档保留","Touch, settings and files kept"),INK);
+            network_footer(a,BACK,TR("完成","Done"),NONE,NULL);
             break;
         case OTA_SUCCESS:
-            text(160,131,"启动自检通过",INK);
-            text(160,160,"校准、设置和 SD 卡存档保留",SUB);
-            network_footer(a,BACK,"完成",NONE,NULL);
+            text(160,131,TR("启动自检通过","Boot test passed"),INK);
+            text(160,160,TR("校准、设置和 SD 卡存档保留","Touch, settings and files kept"),SUB);
+            network_footer(a,BACK,TR("完成","Done"),NONE,NULL);
             break;
         case OTA_FAILED:
             text(160,140,ota_issue(n->ota_error),WARN);
-            network_footer(a,OTA_CHECK,"重新检查",WIFI_OPEN,n->link!=WIFI_CONNECTED ? "设置 Wi-Fi" : NULL);
+            network_footer(a,OTA_CHECK,TR("重新检查","Recheck"),WIFI_OPEN,n->link!=WIFI_CONNECTED ? TR("设置 Wi-Fi","Wi-Fi") : NULL);
             break;
         case OTA_CANCELLED:
-            text(160,140,"当前版本继续运行",INK);
-            network_footer(a,OTA_CHECK,"重新检查",NONE,NULL);
+            text(160,140,TR("当前版本继续运行","Current version still active"),INK);
+            network_footer(a,OTA_CHECK,TR("重新检查","Recheck"),NONE,NULL);
             break;
         default:
-            network_footer(a,OTA_CHECK,"检查更新",NONE,NULL);
+            network_footer(a,OTA_CHECK,TR("检查更新","Check updates"),NONE,NULL);
             break;
     }
 }
@@ -776,7 +777,7 @@ static void ota_notes(app_t *a)
     char line[120];
     snprintf(line,sizeof line,"v%s",n->candidate);
     text_left(14,58,line,MINT);
-    const char *notes=n->notes && *n->notes ? n->notes : "此版本未提供说明";
+    const char *notes=n->notes && *n->notes ? n->notes : TR("此版本未提供说明","No release notes");
     enum { LINES=5 };
     for (unsigned i=0;*notes && i<n->notes_page*LINES;++i) notes=network_line(notes,292,line);
     for (int i=0;*notes && i<LINES;++i) {
@@ -784,35 +785,35 @@ static void ota_notes(app_t *a)
         text_left(14,84+i*20,line,INK);
     }
     if (n->notes_page || *notes) {
-        button(a,n->notes_page ? OTA_NOTES_PREV : NONE,4,190,76,46,"上页");
-        button(a,*notes ? OTA_NOTES_NEXT : NONE,80,190,80,46,"下页");
-        button(a,OTA_ASK,160,190,156,46,"继续安装");
-    } else network_footer(a,OTA_ASK,"继续安装",NONE,NULL);
+        button(a,n->notes_page ? OTA_NOTES_PREV : NONE,4,190,76,46,TR("上页","Prev"));
+        button(a,*notes ? OTA_NOTES_NEXT : NONE,80,190,80,46,TR("下页","Next"));
+        button(a,OTA_ASK,160,190,156,46,TR("继续安装","Continue"));
+    } else network_footer(a,OTA_ASK,TR("继续安装","Continue"),NONE,NULL);
 }
 
 const char *backup_status(const network_ui_t *n)
 {
-    if (n->backup==BACKUP_ASK) return n->restoring ? "还原本机最新备份？" : "确认备份到服务器？";
+    if (n->backup==BACKUP_ASK) return n->restoring ? TR("还原本机最新备份？","Restore latest backup?") : TR("确认备份到服务器？","Back up to server?");
     static const char *const labels[]={
         [BACKUP_IDLE]="",
-        [BACKUP_WAIT]="正在准备", [BACKUP_SAVING]="正在读取并加密",
-        [BACKUP_UPLOADING]="正在上传备份", [BACKUP_REUPLOADING]="正在重试上传",
-        [BACKUP_RECEIPT]="等待服务器确认",
-        [BACKUP_LISTING]="正在查找本机备份", [BACKUP_DOWNLOADING]="正在下载备份",
-        [BACKUP_CHECKING]="正在校验备份", [BACKUP_WRITING]="正在写入设置",
-        [BACKUP_READBACK]="正在回读校验", [BACKUP_RESTARTING]="还原成功，正在重启",
-        [BACKUP_SAVED]="备份成功", [BACKUP_DUPLICATE]="已是最新备份",
-        [BACKUP_OFFLINE]="请先连接 Wi-Fi", [BACKUP_BUSY]="请等待设备空闲",
-        [BACKUP_NO_CONFIG]="未配置备份服务", [BACKUP_CLOCK]="无法同步时间",
-        [BACKUP_DENIED]="设备密钥无效", [BACKUP_DISABLED]="服务器未启用备份",
-        [BACKUP_MISSING]="没有本机备份", [BACKUP_LIMIT]="项目已归档或备份已满",
-        [BACKUP_SERVICE]="备份服务暂不可用", [BACKUP_TRANSFER]="传输失败 请重试",
-        [BACKUP_TIMEOUT]="网络请求超时", [BACKUP_CERTIFICATE]="证书校验失败",
-        [BACKUP_NO_MEMORY]="可用内存不足", [BACKUP_INVALID]="备份校验失败",
-        [BACKUP_LAYOUT]="备份格式或分区不兼容", [BACKUP_READ_ERROR]="设置读取失败 请重试",
-        [BACKUP_NVS_ERROR]="设置存储异常，请重置", [BACKUP_RESET_ASK]="确认清空本机全部设置？",
-        [BACKUP_RESETTING]="正在重置", [BACKUP_RETRYING]="正在重试",
-        [BACKUP_RESET_FAILED]="重置失败 请重试"
+        [BACKUP_WAIT]=TR("正在准备","Preparing"), [BACKUP_SAVING]=TR("正在读取并加密","Reading and encrypting"),
+        [BACKUP_UPLOADING]=TR("正在上传备份","Uploading"), [BACKUP_REUPLOADING]=TR("正在重试上传","Retrying upload"),
+        [BACKUP_RECEIPT]=TR("等待服务器确认","Waiting for server"),
+        [BACKUP_LISTING]=TR("正在查找本机备份","Finding backup"), [BACKUP_DOWNLOADING]=TR("正在下载备份","Downloading backup"),
+        [BACKUP_CHECKING]=TR("正在校验备份","Checking backup"), [BACKUP_WRITING]=TR("正在写入设置","Writing settings"),
+        [BACKUP_READBACK]=TR("正在回读校验","Checking saved data"), [BACKUP_RESTARTING]=TR("还原成功，正在重启","Restored. Restarting"),
+        [BACKUP_SAVED]=TR("备份成功","Backup complete"), [BACKUP_DUPLICATE]=TR("已是最新备份","Already backed up"),
+        [BACKUP_OFFLINE]=TR("请先连接 Wi-Fi","Connect Wi-Fi first"), [BACKUP_BUSY]=TR("请等待设备空闲","Device busy. Wait"),
+        [BACKUP_NO_CONFIG]=TR("未配置备份服务","No backup service"), [BACKUP_CLOCK]=TR("无法同步时间","Time sync failed"),
+        [BACKUP_DENIED]=TR("设备密钥无效","Invalid device key"), [BACKUP_DISABLED]=TR("服务器未启用备份","Server backup disabled"),
+        [BACKUP_MISSING]=TR("没有本机备份","No backup found"), [BACKUP_LIMIT]=TR("项目已归档或备份已满","Archived or quota full"),
+        [BACKUP_SERVICE]=TR("备份服务暂不可用","Service unavailable"), [BACKUP_TRANSFER]=TR("传输失败 请重试","Transfer failed. Retry"),
+        [BACKUP_TIMEOUT]=TR("网络请求超时","Network timeout"), [BACKUP_CERTIFICATE]=TR("证书校验失败","Certificate error"),
+        [BACKUP_NO_MEMORY]=TR("可用内存不足","Low memory"), [BACKUP_INVALID]=TR("备份校验失败","Invalid backup"),
+        [BACKUP_LAYOUT]=TR("备份格式或分区不兼容","Incompatible backup"), [BACKUP_READ_ERROR]=TR("设置读取失败 请重试","Read failed. Retry"),
+        [BACKUP_NVS_ERROR]=TR("设置存储异常，请重置","Settings error. Reset"), [BACKUP_RESET_ASK]=TR("确认清空本机全部设置？","Clear all local settings?"),
+        [BACKUP_RESETTING]=TR("正在重置","Resetting"), [BACKUP_RETRYING]=TR("正在重试","Retrying"),
+        [BACKUP_RESET_FAILED]=TR("重置失败 请重试","Reset failed. Retry")
     };
     return labels[n->backup];
 }
@@ -829,41 +830,41 @@ static void backup_screen(app_t *a)
         // Keep the confirmation target outside the menu row that opened it.
         if (n->restoring) {
             text(160,59,backup_status(n),AMBER);
-            text(160,88,"覆盖设置和 Wi-Fi 配置",INK);
-            text(160,114,"保留 SD 卡文件",SUB);
-            button(a,BACK,4,132,156,46,"取消");
-            button(a,BACKUP_CONFIRM,160,132,156,46,"确认还原");
-            text(160,207,"还原后自动重启，请勿断电",AMBER);
+            text(160,88,TR("覆盖设置和 Wi-Fi 配置","Replaces settings and Wi-Fi"),INK);
+            text(160,114,TR("保留 SD 卡文件","SD files stay"),SUB);
+            button(a,BACK,4,132,156,46,TR("取消","Cancel"));
+            button(a,BACKUP_CONFIRM,160,132,156,46,TR("确认还原","Restore"));
+            text(160,207,TR("还原后自动重启，请勿断电","Restarts. Keep power on"),AMBER);
         } else {
             text(160,70,backup_status(n),MINT);
-            text(160,103,"加密上传全部设置",INK);
-            text(160,130,"包含 Wi-Fi 密码和调试地址",INK);
-            text(160,157,"不含 SD 卡文件",SUB);
-            network_footer(a,BACK,"取消",BACKUP_CONFIRM,"确认备份");
+            text(160,103,TR("加密上传全部设置","Encrypt and upload settings"),INK);
+            text(160,130,TR("包含 Wi-Fi 密码和调试地址","Includes Wi-Fi key and debug IP"),INK);
+            text(160,157,TR("不含 SD 卡文件","Excludes SD files"),SUB);
+            network_footer(a,BACK,TR("取消","Cancel"),BACKUP_CONFIRM,TR("确认备份","Back up"));
         }
     } else if (state==BACKUP_RESET_ASK) {
         text(160,69,backup_status(n),WARN);
-        text(160,101,"清除配网、校准和探头原档",INK);
-        text(160,127,"升级历史也将清除",INK);
-        text(160,157,"保留 SD 卡和服务器备份",MINT);
-        network_footer(a,NVS_CONFIRM,"确认重置",BACK,"取消");
+        text(160,101,TR("清除配网、校准和探头原档","Clears Wi-Fi, touch, sensor data"),INK);
+        text(160,127,TR("升级历史也将清除","Update history will be lost"),INK);
+        text(160,157,TR("保留 SD 卡和服务器备份","SD and cloud backups stay"),MINT);
+        network_footer(a,NVS_CONFIRM,TR("确认重置","Reset"),BACK,TR("取消","Cancel"));
     } else if (state==BACKUP_NVS_ERROR || state==BACKUP_RESET_FAILED) {
         text(160,90,backup_status(n),WARN);
-        text(160,129,"重置后可联网还原备份",SUB);
-        network_footer(a,NVS_RETRY,"重试",NVS_RESET,"重置设置");
+        text(160,129,TR("重置后可联网还原备份","Restore online after reset"),SUB);
+        network_footer(a,NVS_RETRY,TR("重试","Retry"),NVS_RESET,TR("重置设置","Reset"));
     } else if (percent>=0) {
-        text(160,62,n->restoring ? "还原" : "备份",SUB);
+        text(160,62,n->restoring ? TR("还原","Restore") : TR("备份","Backup"),SUB);
         text(160,100,backup_status(n),percent==100 ? MINT : INK);
         network_progress(percent);
-        if (active) text(160,193,n->restoring ? "请勿断电" : "请保持网络连接",AMBER);
-        else network_footer(a,BACK,"完成",NONE,NULL);
+        if (active) text(160,193,n->restoring ? TR("请勿断电","Keep power on") : TR("请保持网络连接","Stay online"),AMBER);
+        else network_footer(a,BACK,TR("完成","Done"),NONE,NULL);
     } else {
-        text(160,76,fault ? "设置存储" : n->restoring ? "还原" : "备份",SUB);
+        text(160,76,fault ? TR("设置存储","Settings data") : n->restoring ? TR("还原","Restore") : TR("备份","Backup"),SUB);
         text(160,112,backup_status(n),active ? INK : WARN);
-        if (active) text(160,150,"请勿断电",AMBER);
+        if (active) text(160,150,TR("请勿断电","Keep power on"),AMBER);
         else {
-            if (n->restoring) text(160,150,"本机设置未更改",SUB);
-            network_footer(a,BACK,"完成",WIFI_OPEN,n->link!=WIFI_CONNECTED ? "设置 Wi-Fi" : NULL);
+            if (n->restoring) text(160,150,TR("本机设置未更改","Local settings unchanged"),SUB);
+            network_footer(a,BACK,TR("完成","Done"),WIFI_OPEN,n->link!=WIFI_CONNECTED ? TR("设置 Wi-Fi","Wi-Fi") : NULL);
         }
     }
 }
@@ -876,27 +877,27 @@ static void network_screen(app_t *a)
     network_header(a,!ota_installing(n->update));
     switch (a->page) {
         case NETWORK_SETTINGS:
-            network_row(a,WIFI_OPEN,36,50,"Wi-Fi 设置",n->wifi_error==WIFI_SAVE_FAILED ?
+            network_row(a,WIFI_OPEN,36,50,TR("Wi-Fi 设置","Wi-Fi"),n->wifi_error==WIFI_SAVE_FAILED ?
                 wifi_issue(n->wifi_error) : wifi_status(n->link),
                 n->wifi_error==WIFI_SAVE_FAILED ? WARN : n->link==WIFI_CONNECTED ? MINT : SUB);
-            network_row(a,OTA_OPEN,86,50,"检查更新",n->update==OTA_AVAILABLE ? "有新版本" : "",MINT);
-            network_row(a,BACKUP_START,136,50,"备份","全部设置和 Wi-Fi",SUB);
-            network_row(a,RESTORE_START,186,50,"还原","覆盖全部设置并重启",AMBER);
+            network_row(a,OTA_OPEN,86,50,TR("检查更新","Check updates"),n->update==OTA_AVAILABLE ? TR("有新版本","Available") : "",MINT);
+            network_row(a,BACKUP_START,136,50,TR("备份","Backup"),TR("全部设置和 Wi-Fi","Settings and Wi-Fi"),SUB);
+            network_row(a,RESTORE_START,186,50,TR("还原","Restore"),TR("覆盖全部设置并重启","Overwrite and reboot"),AMBER);
             break;
         case REMOTE_DEBUG: {
             remote_ui_t *r=&n->remote;
             static const char *const states[]={
-                "已关闭","等待 Wi-Fi","正在连接","已连接 · 只读","连接失败 正在重试",
-                "地址不在当前局域网","已暂停","无法保存设置","调试内存不足","配对码已过期"
+                TR("已关闭","Off"),TR("等待 Wi-Fi","Waiting for Wi-Fi"),TR("正在连接","Connecting"),TR("已连接 · 只读","Read only"),TR("连接失败 正在重试","Failed. Retrying"),
+                TR("地址不在当前局域网","Host outside LAN"),TR("已暂停","Paused"),TR("无法保存设置","Cannot save settings"),TR("调试内存不足","Low debug memory"),TR("配对码已过期","Code expired")
             };
             if (!r->enabled) {
-                network_row(a,REMOTE_EDIT,36,46,"电脑地址",r->address[0] ? r->address : "未设置",SUB);
-                network_row(a,REMOTE_KEYS,82,46,"设备配对",r->code[0] ? "已生成配对码" : "未设置",SUB);
+                network_row(a,REMOTE_EDIT,36,46,TR("电脑地址","PC address"),r->address[0] ? r->address : TR("未设置","Unset"),SUB);
+                network_row(a,REMOTE_KEYS,82,46,TR("设备配对","Pair device"),r->code[0] ? TR("已生成配对码","Code ready") : TR("未设置","Unset"),SUB);
             } else text(160,64,r->address,INK);
-            text(160,151,r->executing ? "已连接 · 可执行" : states[r->state],r->state==REMOTE_ONLINE ? MINT : SUB);
+            text(160,151,r->executing ? TR("已连接 · 可执行","Commands on") : states[r->state],r->state==REMOTE_ONLINE ? MINT : SUB);
             if (r->enabled || r->code[0]) {
-                const char *permission=r->executing ? "撤销授权" : "允许执行 5 分钟";
-                network_footer(a,REMOTE_TOGGLE,r->enabled ? "断开" : "连接",
+                const char *permission=r->executing ? TR("撤销授权","Revoke") : TR("允许执行 5 分钟","Allow for 5 min");
+                network_footer(a,REMOTE_TOGGLE,r->enabled ? TR("断开","Unlink") : TR("连接","Link"),
                                REMOTE_EXECUTE,r->state==REMOTE_ONLINE ? permission : NULL);
             }
             break;
@@ -904,59 +905,59 @@ static void network_screen(app_t *a)
         case REMOTE_ADDRESS: {
             remote_ui_t *r=&n->remote;
             bool save_failed=r->state==REMOTE_SAVE_FAILED;
-            text(160,52,r->invalid_address ? "请输入 IPv4 和可选端口" : save_failed ? "无法保存设置" :
-                 r->draft[0] ? r->draft : "IPv4 地址",r->invalid_address || save_failed ? WARN : INK);
+            text(160,52,r->invalid_address ? TR("请输入 IPv4 和可选端口","Enter IPv4 and optional port") : save_failed ? TR("无法保存设置","Cannot save settings") :
+                 r->draft[0] ? r->draft : TR("IPv4 地址","IPv4"),r->invalid_address || save_failed ? WARN : INK);
             static const char *const keys[]={"1","2","3","4","5","6","7","8","9",".","0",":"};
             for (int i=0;i<12;++i)
                 button(a,REMOTE_DIGIT+i,4+(i%3)*104,67+(i/3)*30,104,29,keys[i]);
-            network_footer(a,REMOTE_DELETE,"删除",REMOTE_SAVE,"保存");
+            network_footer(a,REMOTE_DELETE,TR("删除","Del"),REMOTE_SAVE,TR("保存","Save"));
             break;
         }
         case REMOTE_PAIR: {
             remote_ui_t *r=&n->remote;
             if (r->code[0]) {
-                text(160,64,"在电脑接收端输入配对码",INK);
+                text(160,64,TR("在电脑接收端输入配对码","Enter code on PC"),INK);
                 text(160,104,r->code,MINT);
-                text(160,151,"生成后 5 分钟内可连接",SUB);
-            } else text(160,95,r->state==REMOTE_CODE_EXPIRED ? "配对码已过期" : "联网后可生成配对码",SUB);
+                text(160,151,TR("生成后 5 分钟内可连接","Connect within 5 minutes"),SUB);
+            } else text(160,95,r->state==REMOTE_CODE_EXPIRED ? TR("配对码已过期","Code expired") : TR("联网后可生成配对码","Connect Wi-Fi to pair"),SUB);
             if (n->link==WIFI_CONNECTED && r->address[0])
-                network_footer(a,REMOTE_PAIR_NEW,r->code[0] ? "重新生成配对码" : "生成配对码",NONE,NULL);
+                network_footer(a,REMOTE_PAIR_NEW,r->code[0] ? TR("重新生成配对码","New code") : TR("生成配对码","Get code"),NONE,NULL);
             break;
         }
         case WIFI_SETTINGS: {
             bool off=n->link==WIFI_OFF;
-            network_row(a,WIFI_POWER,36,44,"Wi-Fi",off ? "开启" : "关闭",MINT);
-            text_left(14,100,"连接状态",SUB);
+            network_row(a,WIFI_POWER,36,44,"Wi-Fi",off ? TR("开启","On") : TR("关闭","Off"),MINT);
+            text_left(14,100,TR("连接状态","Status"),SUB);
             text_right(306,100,wifi_status(n->link),n->link==WIFI_CONNECTED ? MINT : INK);
-            text_left(14,128,n->saved_ssid ? "已保存的网络" : "尚未保存网络",SUB);
+            text_left(14,128,n->saved_ssid ? TR("已保存的网络","Saved Wi-Fi") : TR("尚未保存网络","No saved Wi-Fi"),SUB);
             if (n->saved_ssid) text_left(14,153,n->saved_ssid,INK);
             if (n->wifi_error) text_left(14,176,wifi_issue(n->wifi_error),WARN);
-            network_footer(a,!off && n->link!=WIFI_CONNECTING ? WIFI_FIND : NONE,"选择网络",
-                n->saved_ssid ? WIFI_EDIT_FORGET : NONE,"忘记网络");
+            network_footer(a,!off && n->link!=WIFI_CONNECTING ? WIFI_FIND : NONE,TR("选择网络","Pick network"),
+                n->saved_ssid ? WIFI_EDIT_FORGET : NONE,TR("忘记网络","Forget network"));
             break;
         }
         case WIFI_SCAN: {
             if (n->scanning || !n->ap_count)
-                text(160,102,n->scanning ? "正在扫描" :
-                    n->wifi_error==WIFI_SCAN_FAILED ? wifi_issue(n->wifi_error) : "未找到网络",SUB);
+                text(160,102,n->scanning ? TR("正在扫描","Scanning") :
+                    n->wifi_error==WIFI_SCAN_FAILED ? wifi_issue(n->wifi_error) : TR("未找到网络","No networks"),SUB);
             unsigned first=n->ap_page*WIFI_SCAN_ROWS;
             for (unsigned row=0;!n->scanning && row<WIFI_SCAN_ROWS && first+row<n->ap_count;++row) {
                 const wifi_ap_t *ap=&n->aps[first+row];
                 char ssid[120];
                 network_line(ap->ssid,220,ssid);
-                network_row(a,WIFI_AP_BASE+row,36+(int)row*48,48,ssid,ap->secure ? "加密" : "开放",SUB);
+                network_row(a,WIFI_AP_BASE+row,36+(int)row*48,48,ssid,ap->secure ? TR("加密","Secure") : TR("开放","Open"),SUB);
             }
             if (n->ap_count>WIFI_SCAN_ROWS) {
-                button(a,n->ap_page ? WIFI_PREV : NONE,4,190,76,46,"上页");
-                button(a,WIFI_FIND,80,190,160,46,"重新扫描");
-                button(a,first+WIFI_SCAN_ROWS<n->ap_count ? WIFI_NEXT : NONE,240,190,76,46,"下页");
-            } else network_footer(a,n->scanning ? NONE : WIFI_FIND,"重新扫描",NONE,NULL);
+                button(a,n->ap_page ? WIFI_PREV : NONE,4,190,76,46,TR("上页","Prev"));
+                button(a,WIFI_FIND,80,190,160,46,TR("重新扫描","Rescan"));
+                button(a,first+WIFI_SCAN_ROWS<n->ap_count ? WIFI_NEXT : NONE,240,190,76,46,TR("下页","Next"));
+            } else network_footer(a,n->scanning ? NONE : WIFI_FIND,TR("重新扫描","Rescan"),NONE,NULL);
             break;
         }
         case WIFI_FORGET:
             text(160,91,n->saved_ssid,INK);
-            text(160,134,"忘记后需重新连接",SUB);
-            network_footer(a,BACK,"取消",WIFI_ERASE,"确认忘记");
+            text(160,134,TR("忘记后需重新连接","You will need to reconnect"),SUB);
+            network_footer(a,BACK,TR("取消","Cancel"),WIFI_ERASE,TR("确认忘记","Forget"));
             break;
         case OTA_UPDATE:
             ota_screen(a);
@@ -966,12 +967,12 @@ static void network_screen(app_t *a)
             break;
         case OTA_CONFIRM: {
             char version[40];
-            snprintf(version,sizeof version,"安装 v%s",n->candidate);
+            snprintf(version,sizeof version,TR("安装 v%s","Install v%s"),n->candidate);
             text(160,66,version,MINT);
-            text(160,103,"保留触摸校准和设备设置",INK);
-            text(160,132,"保留 SD 卡存档",INK);
-            text(160,164,"安装期间请保持供电",WARN);
-            network_footer(a,BACK,"取消",!a->busy && !a->storage_cmd ? OTA_INSTALL : NONE,"确认安装");
+            text(160,103,TR("保留触摸校准和设备设置","Touch and settings stay"),INK);
+            text(160,132,TR("保留 SD 卡存档","SD files stay"),INK);
+            text(160,164,TR("安装期间请保持供电","Keep power on during install"),WARN);
+            network_footer(a,BACK,TR("取消","Cancel"),!a->busy && !a->storage_cmd ? OTA_INSTALL : NONE,TR("确认安装","Install update"));
             break;
         }
         default: break;
@@ -1057,14 +1058,14 @@ static void launcher(app_t *a)
     enum { EDGE=8, GAP=6, TILE_W=(WIDTH-2*EDGE-GAP)/2, KEY_W=56,
            POWER_X=WIDTH-EDGE-KEY_W, FTP_X=POWER_X-GAP-KEY_W };
     static const struct { int action; const char *title; } tiles[]={
-        {PAGE_BASE+HOME,"热像仪"}, {SOUND_OPEN,"频谱仪"},
-        {PAGE_BASE+ALBUM,"相册"}, {PAGE_BASE+SETTINGS,"系统设置"}
+        {PAGE_BASE+HOME,TR("热像仪","Camera")}, {SOUND_OPEN,TR("频谱仪","Spectrum")},
+        {PAGE_BASE+ALBUM,TR("相册","Album")}, {PAGE_BASE+SETTINGS,TR("系统设置","Settings")}
     };
     battery_label(EDGE-2,11,a->battery);
     // Extend touch targets outwards only. The gap between keys is inactive.
 #ifdef UI_NETWORK
     launcher_wifi(108,a->network.link);
-    labeled_area(a,SHARE_OPEN,FTP_X-EDGE,0,KEY_W+EDGE,40,"FTP 传输");
+    labeled_area(a,SHARE_OPEN,FTP_X-EDGE,0,KEY_W+EDGE,40,TR("FTP 传输","FTP"));
     rounded_rect(FTP_X,5,KEY_W,30,5,a->pressed==SHARE_OPEN ? FOCUS : 0x1126);
     int arrows=FTP_X+KEY_W/2;
     for (int dir=-1;dir<=1;dir+=2) {
@@ -1074,7 +1075,7 @@ static void launcher(app_t *a)
         for (int i=-4;i<=4;i++) rect(arrows-1+dir*(8-abs(i)),y+i,3,1,color);
     }
 #endif
-    labeled_area(a,SHUTDOWN,POWER_X,0,KEY_W+EDGE,40,"关机");
+    labeled_area(a,SHUTDOWN,POWER_X,0,KEY_W+EDGE,40,TR("关机","Power off"));
     uint16_t power=a->pressed==SHUTDOWN ? 0x7226 : 0x2905;
     rounded_rect(POWER_X,5,KEY_W,30,5,power);
     int center=POWER_X+KEY_W/2;
@@ -1098,28 +1099,28 @@ static void device_info(const app_t *a)
     char line[40];
     if (a->version) snprintf(line,sizeof line,"v%s",a->version);
     text_right(308,17,a->version ? line : "DEV",MINT);
-    text_left(12,52,"主控",SUB);
+    text_left(12,52,TR("主控","CPU"),SUB);
     text_right(308,52,"ESP32-S3",INK);
-    text_left(12,76,"热像探头",SUB);
+    text_left(12,76,TR("热像探头","Sensor"),SUB);
     text_right(308,76,"MLX90642BCB  32×24",INK);
     rect(164,91,1,42,RULE);
-    text_left(12,100,"I2C 地址",SUB);
+    text_left(12,100,TR("I2C 地址","I2C addr"),SUB);
     snprintf(line,sizeof line,"0x%02X",a->address);
     text_right(156,100,a->address ? line : "--",INK);
-    text_left(178,100,"刷新档位",SUB);
+    text_left(178,100,TR("刷新档位","Rate"),SUB);
     snprintf(line,sizeof line,"%d Hz",a->hz);
     text_right(308,100,a->hz ? line : "--",INK);
-    text_left(12,124,"I2C 错误",SUB);
+    text_left(12,124,TR("I2C 错误","I2C errors"),SUB);
     snprintf(line,sizeof line,"%u",a->errors);
     text_right(156,124,line,a->errors ? WARN : INK);
-    text_left(178,124,"未显示",SUB);
+    text_left(178,124,TR("未显示","Skipped"),SUB);
     snprintf(line,sizeof line,"%u",a->skipped);
     text_right(308,124,line,INK);
     rect(12,146,296,1,RULE);
-    text_left(12,171,"存储卡",SUB);
-    if (a->mounted) snprintf(line,sizeof line,"%u MB 可用",a->free_mb);
-    text_right(308,171,a->mounted ? line : "未挂载",a->mounted ? MINT : SUB);
-    text_left(12,208,"屏幕",SUB);
+    text_left(12,171,TR("存储卡","SD card"),SUB);
+    if (a->mounted) snprintf(line,sizeof line,TR("%u MB 可用","%u MB free"),a->free_mb);
+    text_right(308,171,a->mounted ? line : TR("未挂载","Offline"),a->mounted ? MINT : SUB);
+    text_left(12,208,TR("屏幕","Screen"),SUB);
     text_right(308,208,"320 × 240",INK);
 }
 
@@ -1128,46 +1129,46 @@ static void share_screen(app_t *a)
 {
     const share_view_t *v=&a->share.view;
     char line[64];
-    page_header(a,"FTP 传输");
+    page_header(a,TR("FTP 传输","FTP"));
     if (v->phase==SHARE_IDLE) {
         bool wifi=a->network.link==WIFI_CONNECTED;
-        text(160,58,a->notice ? a->notice : !a->mounted ? "请先挂载存储卡" : !wifi ? "请先连接 Wi-Fi" : "请在可信局域网使用",AMBER);
-        text(160,88,"FTP 明文传输 · 被动模式",SUB);
-        text(160,113,"授权后可读写整张 SD 卡",INK);
-        text(160,137,"删除和覆盖无法撤销",INK);
+        text(160,58,a->notice ? a->notice : !a->mounted ? TR("请先挂载存储卡","Mount SD card first") : !wifi ? TR("请先连接 Wi-Fi","Connect Wi-Fi first") : TR("请在可信局域网使用","Use a trusted LAN"),AMBER);
+        text(160,88,TR("FTP 明文传输 · 被动模式","Plain FTP, passive mode"),SUB);
+        text(160,113,TR("授权后可读写整张 SD 卡","Full SD read/write access"),INK);
+        text(160,137,TR("删除和覆盖无法撤销","Deletes and writes are final"),INK);
         button(a,wifi ? (a->mounted && !a->busy && !a->storage_cmd ? SHARE_START : NONE) : SHARE_WIFI,
-               10,178,300,50,wifi ? "开启 FTP" : "联网与更新");
+               10,178,300,50,wifi ? TR("开启 FTP","Start FTP") : TR("联网与更新","Network"));
         return;
     }
     if (a->share.stop || v->phase==SHARE_FINISHING || v->phase==SHARE_STARTING) {
-        text(160,105,v->phase==SHARE_STARTING && !a->share.stop ? "正在开启" : "正在关闭",MINT);
+        text(160,105,v->phase==SHARE_STARTING && !a->share.stop ? TR("正在开启","Starting") : TR("正在关闭","Closing"),MINT);
         return;
     }
     if (v->phase==SHARE_PAIR) {
-        text(160,56,"允许这台设备读写全卡？",INK);
+        text(160,56,TR("允许这台设备读写全卡？","Allow full SD access?"),INK);
         text(160,82,v->peer,MINT);
-        text(160,113,"可下载、覆盖或删除所有文件",AMBER);
-        text(160,140,"核对地址后再允许",SUB);
-        button(a,SHARE_CLOSE,6,176,148,52,"拒绝并关闭");
-        button(a,SHARE_ALLOW,158,176,156,52,"允许读写");
+        text(160,113,TR("可下载、覆盖或删除所有文件","May read, replace or delete files"),AMBER);
+        text(160,140,TR("核对地址后再允许","Check address before allowing"),SUB);
+        button(a,SHARE_CLOSE,6,176,148,52,TR("拒绝并关闭","Deny & stop"));
+        button(a,SHARE_ALLOW,158,176,156,52,TR("允许读写","Allow"));
         return;
     }
     snprintf(line,sizeof line,"%s:2121",v->address);
     text(160,58,line,MINT);
     if (v->phase==SHARE_LISTEN) {
-        text(160,87,"普通 FTP   用户名  mlx",INK);
-        snprintf(line,sizeof line,"临时密码  %s",v->code);
+        text(160,87,TR("普通 FTP   用户名  mlx","Plain FTP   User mlx"),INK);
+        snprintf(line,sizeof line,TR("临时密码  %s","Password  %s"),v->code);
         text(160,118,line,MINT);
-        text(160,149,"3 分钟内登录并在此确认",SUB);
+        text(160,149,TR("3 分钟内登录并在此确认","Log in and approve in 3 min"),SUB);
     } else {
-        snprintf(line,sizeof line,"已授权  %s",v->peer);
+        snprintf(line,sizeof line,TR("已授权  %s","Allowed  %s"),v->peer);
         text(160,86,line,INK);
-        snprintf(line,sizeof line,"收 %llu KiB   发 %llu KiB",
+        snprintf(line,sizeof line,TR("收 %llu KiB   发 %llu KiB","In %llu KiB   Out %llu KiB"),
                  (unsigned long long)(v->received/1024),(unsigned long long)(v->sent/1024));
         text(160,117,line,MINT);
-        text(160,148,"空闲 5 分钟自动关闭",SUB);
+        text(160,148,TR("空闲 5 分钟自动关闭","Closes after 5 min idle"),SUB);
     }
-    button(a,SHARE_CLOSE,10,180,300,48,"关闭 FTP");
+    button(a,SHARE_CLOSE,10,180,300,48,TR("关闭 FTP","Stop FTP"));
 }
 #endif
 
@@ -1175,19 +1176,19 @@ static void menu(app_t *a)
 {
     rect(0,0,WIDTH,HEIGHT,BG);
     if (a->page==FORMAT_BUSY) {
-        text(160,95,"正在格式化 SD 卡",INK);
-        text(160,134,"请勿拔卡或断电",AMBER);
+        text(160,95,TR("正在格式化 SD 卡","Formatting SD"),INK);
+        text(160,134,TR("请勿拔卡或断电","Keep card in and power on"),AMBER);
         return;
     }
     if (a->page==FORMAT_CHECK || a->page==FORMAT_FINAL) {
         bool final=a->page==FORMAT_FINAL;
-        page_header(a,"格式化 SD 卡");
-        text(160,64,final ? "最后确认：清空整张卡？" : "这会删除 SD 卡的全部内容",WARN);
-        text(160,98,final ? "无法撤销，请确认已备份" : "包括照片、录像和其他文件",INK);
-        text(160,129,final ? "格式化期间请勿拔卡或断电" : "其他文件也会被删除",SUB);
+        page_header(a,TR("格式化 SD 卡","Format SD"));
+        text(160,64,final ? TR("最后确认：清空整张卡？","Last check: erase card?") : TR("这会删除 SD 卡的全部内容","Deletes everything on the card"),WARN);
+        text(160,98,final ? TR("无法撤销，请确认已备份","Permanent. Back up first") : TR("包括照片、录像和其他文件","Photos, videos and other files"),INK);
+        text(160,129,final ? TR("格式化期间请勿拔卡或断电","Keep card in and power on") : TR("其他文件也会被删除","Other files will also be lost"),SUB);
         // Swap sides so a repeated tap never carries through to erasure.
-        button(a,BACK,final ? 162 : 6,166,152,54,"取消");
-        button(a,final ? FORMAT_CONFIRM : FORMAT_NEXT,final ? 6 : 162,166,152,54,final ? "确认格式化" : "继续");
+        button(a,BACK,final ? 162 : 6,166,152,54,TR("取消","Cancel"));
+        button(a,final ? FORMAT_CONFIRM : FORMAT_NEXT,final ? 6 : 162,166,152,54,final ? TR("确认格式化","Format") : TR("继续","Next"));
         return;
     }
     if (a->page==MEASURE) { measurement_menu(a); return; }
@@ -1211,24 +1212,24 @@ static void menu(app_t *a)
         case EDIT: editor(a); break;
         case STORAGE: {
             char size[48];
-            snprintf(size,sizeof size,"剩余 %u MiB",a->free_mb);
-            text(160,75,a->busy?"处理中":a->mounted?size:"无卡或未挂载",MUTE);
-            cell(a,2,a->busy||a->recording?NONE:REMOUNT,"重新检测");
-            cell(a,3,a->mounted&&!a->busy?EJECT:NONE,"安全弹出");
+            snprintf(size,sizeof size,TR("剩余 %u MiB","%u MiB free"),a->free_mb);
+            text(160,75,a->busy?TR("处理中","Busy"):a->mounted?size:TR("无卡或未挂载","SD offline"),MUTE);
+            cell(a,2,a->busy||a->recording?NONE:REMOUNT,TR("重新检测","Rescan"));
+            cell(a,3,a->mounted&&!a->busy?EJECT:NONE,TR("安全弹出","Eject"));
 #ifdef UI_NETWORK
-            button(a,SHARE_OPEN,4,174,154,58,"FTP 传输");
+            button(a,SHARE_OPEN,4,174,154,58,TR("FTP 传输","FTP"));
 #endif
-            button(a,a->mounted&&!a->busy&&!a->storage_cmd ? FORMAT_OPEN : NONE,162,174,154,58,"格式化 SD 卡");
+            button(a,a->mounted&&!a->busy&&!a->storage_cmd ? FORMAT_OPEN : NONE,162,174,154,58,TR("格式化 SD 卡","Format SD"));
             break;
         }
         case REVIEW_TOOLS:
-            button(a,COMPARE_OPEN,218,1,100,40,"两点温差");
-            cell(a,0,CENTER,"中心"); cell(a,1,SPOT,"点测"); cell(a,2,REGION,"区域");
-            cell(a,3,EDIT_BASE+PALETTE,"配色"); cell(a,4,EDIT_BASE+RANGE,"色标");
-            cell(a,5,a->busy?NONE:EXPORT,"导出 CSV");
+            button(a,COMPARE_OPEN,218,1,100,40,TR("两点温差","Delta"));
+            cell(a,0,CENTER,TR("中心","Center")); cell(a,1,SPOT,TR("点测","Spot")); cell(a,2,REGION,TR("区域","Area"));
+            cell(a,3,EDIT_BASE+PALETTE,TR("配色","Palette")); cell(a,4,EDIT_BASE+RANGE,TR("色标","Scale"));
+            cell(a,5,a->busy?NONE:EXPORT,TR("导出 CSV","CSV"));
             break;
         case INFO: device_info(a); break;
-        default: text(160,110,"未检测到存储卡",MUTE); break;
+        default: text(160,110,TR("未检测到存储卡","No SD card"),MUTE); break;
     }
 }
 
@@ -1244,8 +1245,8 @@ static void playback_footer(app_t *a,bool ready)
 {
     bool seek=ready && a->duration;
     rect(0,PLAYER_FOOTER_Y,WIDTH,PLAYER_FOOTER_H,BG);
-    button(a,seek ? JUMP_BACK : NONE,0,PLAYER_FOOTER_Y,PLAYER_SKIP_W,PLAYER_FOOTER_H,"-5 秒");
-    button(a,seek ? JUMP_NEXT : NONE,WIDTH-PLAYER_SKIP_W,PLAYER_FOOTER_Y,PLAYER_SKIP_W,PLAYER_FOOTER_H,"+5 秒");
+    button(a,seek ? JUMP_BACK : NONE,0,PLAYER_FOOTER_Y,PLAYER_SKIP_W,PLAYER_FOOTER_H,TR("-5 秒","-5 s"));
+    button(a,seek ? JUMP_NEXT : NONE,WIDTH-PLAYER_SKIP_W,PLAYER_FOOTER_Y,PLAYER_SKIP_W,PLAYER_FOOTER_H,TR("+5 秒","+5 s"));
     if (seek) area(a,PLAY_SEEK,PLAYER_SKIP_W,PLAYER_FOOTER_Y,WIDTH-2*PLAYER_SKIP_W,PLAYER_FOOTER_H);
     if (a->pressed==PLAY_SEEK) rect(PLAYER_SKIP_W,PLAYER_FOOTER_Y,WIDTH-2*PLAYER_SKIP_W,PLAYER_FOOTER_H,FOCUS);
     char time[40];
@@ -1267,20 +1268,20 @@ static void playback_footer(app_t *a,bool ready)
 static void player_controls(app_t *a)
 {
     static const char *const speeds[PLAYBACK_SPEED_COUNT]={
-        [PLAYBACK_NORMAL]="1× 速度", [PLAYBACK_FAST]="2× 速度", [PLAYBACK_SLOW]="0.5× 速度"
+        [PLAYBACK_NORMAL]=TR("1× 速度","1×"), [PLAYBACK_FAST]=TR("2× 速度","2×"), [PLAYBACK_SLOW]=TR("0.5× 速度","0.5×")
     };
     char title[36];
-    snprintf(title,sizeof title,"录像 %07u",a->current_id);
+    snprintf(title,sizeof title,TR("录像 %07u","Clip %07u"),a->current_id);
     page_header(a,title);
     button(a,a->mounted && a->length>1 ? PLAY_SPEED : NONE,226,0,94,HEADER_H,speeds[a->playback_speed]);
 
     bool ready=app_playback_ready(a);
     int x=PLAYER_RIGHT, w=WIDTH-x, y=PLAYER_TOP, h=PLAYER_BUTTON_H;
     rect(x,y,w,PLAYER_FOOTER_Y-y,BG);
-    button(a,a->playing || ready ? PLAY : NONE,x,y,w,h,a->playing ? "暂停" : "播放");
-    button(a,ready && a->index ? STEP_BACK : NONE,x,y+h,w,h,"上一帧");
-    button(a,ready && a->index+1<a->length ? STEP_NEXT : NONE,x,y+2*h,w,h,"下一帧");
-    button(a,a->playing || a->busy || a->storage_cmd ? NONE : RECHECK,x,y+3*h,w,h,"复测");
+    button(a,a->playing || ready ? PLAY : NONE,x,y,w,h,a->playing ? TR("暂停","Pause") : TR("播放","Play"));
+    button(a,ready && a->index ? STEP_BACK : NONE,x,y+h,w,h,TR("上一帧","Prev"));
+    button(a,ready && a->index+1<a->length ? STEP_NEXT : NONE,x,y+2*h,w,h,TR("下一帧","Next"));
+    button(a,a->playing || a->busy || a->storage_cmd ? NONE : RECHECK,x,y+3*h,w,h,TR("复测","Review"));
     rect(x+4,PLAYER_READOUT_Y,w-8,1,RULE);
     playback_footer(a,ready);
 }
@@ -1303,7 +1304,7 @@ static void sidebar(app_t *a,const thermal_t *f)
             area(a,STOP_VIDEO,256,y,64,54);
             rect(258,y+2,60,50,a->pressed==STOP_VIDEO?0xf986:0x9004);
             rect(283,y+10,10,10,WHITE);
-            text(288,y+35,"停止",WHITE);
+            text(288,y+35,TR("停止","Stop"),WHITE);
         }
         return;
     }
@@ -1311,22 +1312,22 @@ static void sidebar(app_t *a,const thermal_t *f)
         rect(256,24,64,192,BG);
         bool roi=a->selecting_region;
         bool ready=a->selected>=0 && (!roi || a->second>=0);
-        text(288,43,!roi?"选点":a->selected<0?"首角":ready?"预览":"对角",CYAN);
-        button(a,a->selected>=0?RESELECT:NONE,256,62,64,49,"重选");
-        button(a,ready?OK:NONE,256,112,64,49,"确定");
-        button(a,CANCEL_PICK,256,162,64,53,"取消");
+        text(288,43,!roi?TR("选点","Pick"):a->selected<0?TR("首角","Start"):ready?TR("预览","View"):TR("对角","End"),CYAN);
+        button(a,a->selected>=0?RESELECT:NONE,256,62,64,49,TR("重选","Redo"));
+        button(a,ready?OK:NONE,256,112,64,49,TR("确定","OK"));
+        button(a,CANCEL_PICK,256,162,64,53,TR("取消","Cancel"));
         if (!roi || !ready) area(a,SELECT,0,24,256,192);
     } else if (a->page==REVIEW) {
         rect(256,24,64,192,BG);
-        side(a,0,TOOLS,"复测"); side(a,1,EDIT_BASE+PALETTE,"配色");
-        side(a,2,EDIT_BASE+RANGE,"色标"); side(a,3,a->busy?NONE:EXPORT,"CSV");
+        side(a,0,TOOLS,TR("复测","Review")); side(a,1,EDIT_BASE+PALETTE,TR("配色","Palette"));
+        side(a,2,EDIT_BASE+RANGE,TR("色标","Scale")); side(a,3,a->busy?NONE:EXPORT,"CSV");
     } else if (a->bar) {
         area(a,TOGGLE,0,a->full ? 0 : 24,256,a->full ? 240 : 192);
         rect(256,a->full?0:24,64,a->full?240:192,BG);
-        side(a,0,FULL,a->full?"退出全屏":"全屏");
-        side(a,1,app_pick_ready(a)?FREEZE:NONE,a->frozen?"恢复":"冻结");
-        side(a,2,a->mounted&&app_card_slot_free(a)&&app_pick_ready(a)?PHOTO:NONE,"拍照");
-        side(a,3,a->mounted&&app_card_slot_free(a)&&!a->live_missing?RECORD:NONE,"录像");
+        side(a,0,FULL,a->full?TR("退出全屏","Exit"):TR("全屏","Full"));
+        side(a,1,app_pick_ready(a)?FREEZE:NONE,a->frozen?TR("恢复","Resume"):TR("冻结","Hold"));
+        side(a,2,a->mounted&&app_card_slot_free(a)&&app_pick_ready(a)?PHOTO:NONE,TR("拍照","Snap"));
+        side(a,3,a->mounted&&app_card_slot_free(a)&&!a->live_missing?RECORD:NONE,TR("录像","Video"));
     } else if (a->full) {
         area(a,TOGGLE,0,0,320,240);
     } else {
@@ -1363,7 +1364,7 @@ static void box(int x,int y,int w,int h,uint16_t c)
 
 static void reading_value(char *buf,size_t n,int t,const char *unit)
 {
-    if (t==INVALID_TENTHS) snprintf(buf,n,"无效");
+    if (t==INVALID_TENTHS) snprintf(buf,n,TR("无效","N/A"));
     else snprintf(buf,n,"%s%d.%d%s",t<0?"-":"",abs(t)/10,abs(t)%10,unit);
 }
 
@@ -1374,7 +1375,7 @@ static void value(char *buf,size_t n,int t)
 
 static void measured_value(char *buf,size_t n,int t,bool overrange)
 {
-    if (overrange) snprintf(buf,n,"超量程");
+    if (overrange) snprintf(buf,n,TR("超量程","Over"));
     else value(buf,n,t);
 }
 
@@ -1395,19 +1396,19 @@ static void top(app_t *a)
     rect(0,0,320,24,BG);
     if (a->reviewing) {
         char id[48];
-        snprintf(id,sizeof id,"回放  %07u",a->current_id);
+        snprintf(id,sizeof id,TR("回放  %07u","View  %07u"),a->current_id);
         if (a->page==REVIEW) back_button(a,64,24);
         text(142,12,id,CYAN);
-        text(262,12,a->page==PICK?"复测选点":"原始数据",MUTE);
+        text(262,12,a->page==PICK?TR("复测选点","Pick spot"):TR("原始数据","Raw"),MUTE);
         return;
     }
     if (a->recording) {
         recording_status(a,10,5);
-        if (a->dropped) text(295,12,"丢帧",AMBER);
+        if (a->dropped) text(295,12,TR("丢帧","Lost"),AMBER);
     } else {
         if (a->page==HOME && !a->starting && !a->stop_pending && !a->waiting && !a->apply && a->touch) {
             back_button(a,62,24);
-            labeled_area(a,OPEN,270,0,50,24,"热像设置");
+            labeled_area(a,OPEN,270,0,50,24,TR("热像设置","Thermal"));
             rect(270,0,50,24,a->pressed==OPEN ? FOCUS : HEADER);
             disk(295,12,6,3,MINT);
             for (int d=-1;d<=1;d+=2) {
@@ -1478,12 +1479,12 @@ static void readings(app_t *a,const thermal_t *f,int scale,int spot,int corner)
             rect(4,4,74,21,BG);
             text(41,14,buf,WHITE);
         }
-        if (a->frozen) { rect(82,4,40,21,BG); text(102,14,"冻结",AMBER); }
+        if (a->frozen) { rect(82,4,40,21,BG); text(102,14,TR("冻结","Hold"),AMBER); }
     } else {
         int t[]={roi ? stats.lo : f->cold_index>=0 ? thermal_tenths(f->minimum) : INVALID_TENTHS,
                  p,roi ? stats.hi : f->peak_index>=0 ? thermal_tenths(f->peak) : INVALID_TENTHS};
         const bool clipped[]={false,point_clipped,roi ? stats.overrange : f->overrange_count>0};
-        const char *names[]={"最低",roi?"平均":spot<0?"中心":"点测","最高"};
+        const char *names[]={TR("最低","Min"),roi?TR("平均","Avg"):spot<0?TR("中心","Ctr"):TR("点测","Spot"),TR("最高","Max")};
         const uint16_t colors[]={0x75df,CYAN,AMBER};
         bool player=a->page==PLAYER;
         if (!player) rect(0,216,320,24,BG);
@@ -1530,7 +1531,7 @@ static void overlay(app_t *a)
     }
     if (!a->touch) {
         rect(4,185,196,24,BG);
-        text(102,197,"触摸离线 正在重试",AMBER);
+        text(102,197,TR("触摸离线 正在重试","Touch offline. Retrying"),AMBER);
     }
     if (a->waiting || !a->touch) a->count=0;
 }
@@ -1591,22 +1592,22 @@ static void comparison_screen(app_t *a,const thermal_t *f)
             comparison_marker(a,comparison.pixel[1],"B",AMBER,false);
         }
         area(a,SELECT,0,COMPARE_TOP,COMPARE_RIGHT,COMPARE_BOTTOM-COMPARE_TOP);
-    } else text(COMPARE_RIGHT/2,120,"等待新热帧",SUB);
+    } else text(COMPARE_RIGHT/2,120,TR("等待新热帧","Waiting for frame"),SUB);
 
-    page_header(a,"两点温差");
-    if (a->reviewing) text(273,17,a->video ? "录像帧" : "照片",SUB);
-    else button(a,ready ? FREEZE : NONE,226,0,94,HEADER_H,a->frozen ? "恢复" : "冻结");
+    page_header(a,TR("两点温差","Delta"));
+    if (a->reviewing) text(273,17,a->video ? TR("录像帧","Frame") : TR("照片","Photo"),SUB);
+    else button(a,ready ? FREEZE : NONE,226,0,94,HEADER_H,a->frozen ? TR("恢复","Resume") : TR("冻结","Hold"));
     rect(COMPARE_RIGHT,COMPARE_TOP,WIDTH-COMPARE_RIGHT,COMPARE_BOTTOM-COMPARE_TOP,BG);
     rect(COMPARE_RIGHT,COMPARE_TOP,1,COMPARE_BOTTOM-COMPARE_TOP,RULE);
 
     int center=(COMPARE_RIGHT+WIDTH)/2;
     char value_text[24];
-    static const char *const names[]={"A 点","B 点"};
+    static const char *const names[]={TR("A 点","A"),TR("B 点","B")};
     static const uint16_t colors[]={CYAN,AMBER};
     for (int i=0;i<2;++i) {
         int y=53+i*54;
         text(center,y,names[i],colors[i]);
-        if (comparison.pixel[i]<0) snprintf(value_text,sizeof value_text,"待选");
+        if (comparison.pixel[i]<0) snprintf(value_text,sizeof value_text,TR("待选","Pick"));
         else if (!ready) snprintf(value_text,sizeof value_text,"—");
         else measured_value(value_text,sizeof value_text,comparison.tenths[i],comparison.overrange[i]);
         text(center,y+23,value_text,comparison.tenths[i]!=INVALID_TENTHS || comparison.overrange[i] ? INK : SUB);
@@ -1622,20 +1623,20 @@ static void comparison_screen(app_t *a,const thermal_t *f)
 
     rect(0,COMPARE_BOTTOM,WIDTH,HEIGHT-COMPARE_BOTTOM,BG);
     int y=COMPARE_BOTTOM, h=HEIGHT-y;
-    button(a,COMPARE_A,4,y,78,h,"选 A");
-    button(a,COMPARE_B,82,y,78,h,"选 B");
+    button(a,COMPARE_A,4,y,78,h,TR("选 A","Set A"));
+    button(a,COMPARE_B,82,y,78,h,TR("选 B","Set B"));
     rect(a->compare_target_b ? 84 : 6,HEIGHT-4,74,2,a->compare_target_b ? AMBER : CYAN);
-    button(a,app_comparison_ready(a) ? COMPARE_SWAP : NONE,160,y,78,h,"交换");
-    button(a,ready && app_comparison_export_ready(a) ? COMPARE_EXPORT : NONE,238,y,78,h,"导出 CSV");
+    button(a,app_comparison_ready(a) ? COMPARE_SWAP : NONE,160,y,78,h,TR("交换","Swap"));
+    button(a,ready && app_comparison_export_ready(a) ? COMPARE_EXPORT : NONE,238,y,78,h,TR("导出 CSV","CSV"));
 }
 
 static void watch_settings_screen(app_t *a)
 {
     rect(0,0,WIDTH,HEIGHT,BG);
     rect(0,0,WIDTH,HEADER_H,HEADER);
-    button(a,BACK,0,0,80,HEADER_H,"取消");
-    text(160,17,"高温阈值",INK);
-    button(a,WATCH_SAVE,240,0,80,HEADER_H,"保存");
+    button(a,BACK,0,0,80,HEADER_H,TR("取消","Cancel"));
+    text(160,17,TR("高温阈值","High limit"),INK);
+    button(a,WATCH_SAVE,240,0,80,HEADER_H,TR("保存","Save"));
 
     int threshold=a->draft_watch_threshold;
     char number[12];
@@ -1652,10 +1653,10 @@ static void watch_settings_screen(app_t *a)
     char reading[36];
     measured_value(number,sizeof number,a->watch.ready && a->watch.have_current ?
                    thermal_tenths(a->watch.current) : INVALID_TENTHS,a->watch.ready && a->watch.current_overrange);
-    snprintf(reading,sizeof reading,"当前最高 %s",number);
+    snprintf(reading,sizeof reading,TR("当前最高 %s","Max %s"),number);
     text(160,169,reading,a->watch.ready ? INK : SUB);
-    text(160,193,"达到阈值持续半秒提醒",SUB);
-    text(160,219,a->notice ? a->notice : "回落 2°C 持续半秒解除",a->notice ? WARN : SUB);
+    text(160,193,TR("达到阈值持续半秒提醒","Alert after 0.5 s at limit"),SUB);
+    text(160,219,a->notice ? a->notice : TR("回落 2°C 持续半秒解除","Clear 2°C below for 0.5 s"),a->notice ? WARN : SUB);
     if (!a->touch || a->watch_save) a->count=0;
 }
 
@@ -1669,31 +1670,31 @@ static void hot_monitor_screen(app_t *a,const thermal_t *f)
         thermal_draw(fb+HEADER_H*WIDTH,WIDTH,view,SCALE,a->flip,palette,a->prefs.iso);
         if (f->peak_index>=0) thermal_markers(a,f,SCALE,HEADER_H,f->peak_index,-1);
         if (m->alerted) box(0,HEADER_H,RIGHT,ROWS*SCALE,0xf986);
-    } else text(RIGHT/2,120,"等待实时热帧",SUB);
+    } else text(RIGHT/2,120,TR("等待实时热帧","Waiting for live data"),SUB);
 
     rect(RIGHT,HEADER_H,WIDTH-RIGHT,ROWS*SCALE,BG);
     rect(RIGHT,HEADER_H,1,ROWS*SCALE,RULE);
     int center=(RIGHT+WIDTH)/2;
     char reading[32];
-    text(center,55,"当前最高",SUB);
+    text(center,55,TR("当前最高","Max"),SUB);
     measured_value(reading,sizeof reading,m->ready && m->have_current ?
                    thermal_tenths(m->current) : INVALID_TENTHS,m->ready && m->current_overrange);
     text(center,78,reading,m->alerted ? 0xf986 : INK);
     rect(RIGHT+6,95,WIDTH-RIGHT-12,1,RULE);
-    text(center,112,"本次峰值",SUB);
+    text(center,112,TR("本次峰值","Peak"),SUB);
     measured_value(reading,sizeof reading,m->have_peak ? thermal_tenths(m->peak) : INVALID_TENTHS,m->peak_overrange);
     text(center,135,reading,m->have_peak || m->peak_overrange ? AMBER : SUB);
 
     rect(RIGHT+5,157,WIDTH-RIGHT-10,36,m->alerted ? 0x7804 : FOCUS);
-    text(center,175,m->alerted ? "温度过高" : m->ready ? "监测中" : "等待热帧",
+    text(center,175,m->alerted ? TR("温度过高","Too hot") : m->ready ? TR("监测中","Active") : TR("等待热帧","Waiting"),
          m->alerted ? WHITE : m->ready ? MINT : SUB);
 
     // Paint the header and footer after the markers to clip the image edges.
     rect(0,FOOTER,WIDTH,HEIGHT-FOOTER,BG);
-    page_header(a,"高温监测");
-    snprintf(reading,sizeof reading,"阈值 %d°C",a->watch_threshold);
+    page_header(a,TR("高温监测","High alert"));
+    snprintf(reading,sizeof reading,TR("阈值 %d°C","Limit %d°C"),a->watch_threshold);
     button(a,WATCH_EDIT,8,FOOTER,150,HEIGHT-FOOTER,reading);
-    button(a,m->have_peak || m->peak_overrange ? WATCH_RESET : NONE,162,FOOTER,150,HEIGHT-FOOTER,"清空峰值");
+    button(a,m->have_peak || m->peak_overrange ? WATCH_RESET : NONE,162,FOOTER,150,HEIGHT-FOOTER,TR("清空峰值","Reset"));
 }
 
 enum { PLOT_SPAN=PLOT_BOTTOM-PLOT_TOP, SOUND_FOOTER=193 };
@@ -1820,23 +1821,23 @@ static void sound_screen(app_t *a)
 {
     const sound_t *v=&a->sound;
     rect(0,0,WIDTH,HEIGHT,BG);
-    page_header(a,v->water ? "瀑布图" : "频谱仪");
+    page_header(a,v->water ? TR("瀑布图","Waterfall") : TR("频谱仪","Spectrum"));
     if (v->error) {
-        text_right(306,17,"采样异常",AMBER);
+        text_right(306,17,TR("采样异常","Input error"),AMBER);
         text(160,99,v->error,AMBER);
-        button(a,SOUND_RETRY,82,143,156,52,"重试");
+        button(a,SOUND_RETRY,82,143,156,52,TR("重试","Retry"));
         return;
     }
     bool ready=v->data && v->data->count;
     if (v->paused) {
         rect(242,12,3,11,AMBER); rect(248,12,3,11,AMBER);
-        text_right(306,17,"已暂停",AMBER);
+        text_right(306,17,TR("已暂停","Paused"),AMBER);
     } else {
         disk(246,17,4,-1,ready ? MINT : SUB);
-        text_right(306,17,ready ? "采样中" : "启动中",ready ? MINT : SUB);
+        text_right(306,17,ready ? TR("采样中","Sampling") : TR("启动中","Starting"),ready ? MINT : SUB);
     }
     if (v->choosing) {
-        static const char *ranges[]={"0 - 500 Hz","0 - 1 kHz","0 - 2 kHz","0 - 4 kHz","0 - 8 kHz","取消"};
+        static const char *ranges[]={"0 - 500 Hz","0 - 1 kHz","0 - 2 kHz","0 - 4 kHz","0 - 8 kHz",TR("取消","Cancel")};
         for (int i=0;i<6;++i) {
             int x=4+156*(i%2),y=44+49*(i/2);
             button(a,i==5 ? SOUND_PICK : SOUND_RANGE+i,x,y,156,49,ranges[i]);
@@ -1851,21 +1852,21 @@ static void sound_screen(app_t *a)
         snprintf(hz,sizeof hz,"%d Hz",bin_hz(bin));
         snprintf(level,sizeof level,"%s%d.%d dBFS",db ? "-" : "",db/10,db%10);
     }
-    text_left(14,49,v->cursor<0 ? "主峰" : "游标",SUB);
+    text_left(14,49,v->cursor<0 ? TR("主峰","Peak") : TR("游标","Cursor"),SUB);
     text_right(146,49,hz,AMBER);
     rect(160,42,1,14,RULE);
-    text_left(174,49,"电平",SUB);
+    text_left(174,49,TR("电平","Level"),SUB);
     text_right(306,49,level,CYAN);
     sound_plot(a,bin);
     if (!ready) {
         rect(82,96,156,26,BG);
-        text(160,109,v->paused ? "已暂停" : "正在切换至麦克风",MUTE);
+        text(160,109,v->paused ? TR("已暂停","Paused") : TR("正在切换至麦克风","Starting mic"),MUTE);
     }
-    button(a,SOUND_PICK,0,SOUND_FOOTER,77,HEIGHT-SOUND_FOOTER,"频段");
-    button(a,SOUND_VIEW,77,SOUND_FOOTER,77,HEIGHT-SOUND_FOOTER,v->water ? "频谱图" : "瀑布图");
-    button(a,SOUND_MARK,154,SOUND_FOOTER,87,HEIGHT-SOUND_FOOTER,v->cursor>=0 ? "回主峰" :
-           v->water ? (v->four_seconds ? "4 秒" : "8 秒") : v->hold ? "清除峰值" : "峰值保持");
-    button(a,SOUND_PAUSE,241,SOUND_FOOTER,79,HEIGHT-SOUND_FOOTER,v->paused ? "继续" : "暂停");
+    button(a,SOUND_PICK,0,SOUND_FOOTER,77,HEIGHT-SOUND_FOOTER,TR("频段","Band"));
+    button(a,SOUND_VIEW,77,SOUND_FOOTER,77,HEIGHT-SOUND_FOOTER,v->water ? TR("频谱图","FFT") : TR("瀑布图","Waterfall"));
+    button(a,SOUND_MARK,154,SOUND_FOOTER,87,HEIGHT-SOUND_FOOTER,v->cursor>=0 ? TR("回主峰","Peak") :
+           v->water ? (v->four_seconds ? TR("4 秒","4 s") : TR("8 秒","8 s")) : v->hold ? TR("清除峰值","Clear") : TR("峰值保持","Hold"));
+    button(a,SOUND_PAUSE,241,SOUND_FOOTER,79,HEIGHT-SOUND_FOOTER,v->paused ? TR("继续","Resume") : TR("暂停","Pause"));
     if (v->cursor>=0 || (v->hold && !v->water)) rect(157,SOUND_FOOTER+2,81,2,AMBER);
     rect(244,SOUND_FOOTER+2,73,2,v->paused ? AMBER : CYAN);
 }
@@ -1890,13 +1891,13 @@ static void trend_plot(const trend_t *t,int low,int high,const char *unit,unsign
         }
     }
     char time[20];
-    snprintf(time,sizeof time,"-%u 秒",seconds);
+    snprintf(time,sizeof time,TR("-%u 秒","-%u s"),seconds);
     text(X,174,time,SUB);
-    snprintf(time,sizeof time,"-%u 秒",seconds/2);
+    snprintf(time,sizeof time,TR("-%u 秒","-%u s"),seconds/2);
     text(X+SPAN/2,174,time,SUB);
-    text_right(X+SPAN,174,"现在",SUB);
+    text_right(X+SPAN,174,TR("现在","Now"),SUB);
     if (!valid) {
-        text(184,120,"等待有效读数",SUB);
+        text(184,120,TR("等待有效读数","Waiting for data"),SUB);
         return;
     }
     int prev=-1;
@@ -1921,8 +1922,8 @@ static void trend_plot(const trend_t *t,int low,int high,const char *unit,unsign
 static void trend_screen(app_t *a)
 {
     rect(0,0,WIDTH,HEIGHT,BG);
-    page_header(a,"温度趋势");
-    static const char *const sources[]={"中心","点测","区域平均","全图最高"};
+    page_header(a,TR("温度趋势","Trend"));
+    static const char *const sources[]={TR("中心","Center"),TR("点测","Spot"),TR("区域平均","Area avg"),TR("全图最高","Max")};
     text_left(16,56,sources[app_trend_source(a)],INK);
     char line[32];
     value(line,sizeof line,a->trend.count ? a->trend.values[TREND_POINTS-1] : INVALID_TENTHS);
@@ -1932,14 +1933,14 @@ static void trend_screen(app_t *a)
     if (valid) {
         char span[16];
         value(span,sizeof span,high-low);
-        snprintf(line,sizeof line,"温差 %s",span);
+        snprintf(line,sizeof line,TR("温差 %s","Delta %s"),span);
         text(160,56,line,SUB);
     }
     trend_plot(&a->trend,low,high,"°C",(TREND_POINTS-1)*TREND_INTERVAL_MS/1000);
-    button(a,TREND_SOURCE,8,192,142,44,a->trend_peak ? "查看当前测温" : "查看全图最高");
-    button(a,TREND_RESET,154,192,68,44,"清空");
+    button(a,TREND_SOURCE,8,192,142,44,a->trend_peak ? TR("查看当前测温","Reading") : TR("查看全图最高","Max"));
+    button(a,TREND_RESET,154,192,68,44,TR("清空","Clear"));
     bool export_ready=valid && a->mounted && !a->busy && !a->storage_cmd;
-    button(a,export_ready ? TREND_EXPORT : NONE,226,192,86,44,"导出 CSV");
+    button(a,export_ready ? TREND_EXPORT : NONE,226,192,86,44,TR("导出 CSV","CSV"));
 }
 
 static void battery_plot(const battery_diag_t *d)
@@ -1970,7 +1971,7 @@ static void battery_plot(const battery_diag_t *d)
     text(23,AXIS,"V",SUB);
     text(X,AXIS,"-60s",SUB);
     text(X+30*BAT_HZ,AXIS,"-30s",SUB);
-    text(X+60*BAT_HZ,AXIS,"现在",SUB);
+    text(X+60*BAT_HZ,AXIS,TR("现在","Now"),SUB);
     int prev=-1;
     for (int i=BAT_POINTS-d->count;i<BAT_POINTS;i++) {
         int v=d->mv[i];
@@ -1992,12 +1993,12 @@ static void battery_screen(app_t *a)
     back_button(a,80,HEADER_H);
     area(a,DIAG_RESET,240,0,80,36);
     if (a->pressed==DIAG_RESET) rect(240,0,80,35,FOCUS);
-    text(160,17,"电池诊断",INK);
-    text_right(304,17,"重测",MINT);
+    text(160,17,TR("电池诊断","Battery"),INK);
+    text_right(304,17,TR("重测","Again"),MINT);
 
-    text(53,50,"电池端电压",SUB);
-    text(160,50,"1 秒波动",SUB);
-    text(267,50,"USB 主机",SUB);
+    text(53,50,TR("电池端电压","Battery"),SUB);
+    text(160,50,TR("1 秒波动","1 s ripple"),SUB);
+    text(267,50,TR("USB 主机","USB host"),SUB);
     rect(106,45,1,33,RULE);
     rect(213,45,1,33,RULE);
     char s[24];
@@ -2008,7 +2009,7 @@ static void battery_screen(app_t *a)
     bool valid=d->continuous>=BAT_HZ;
     centered(147,64,valid ? s : "--",2,valid ? INK : SUB);
     text_left(150+(valid ? (int)strlen(s) : 2)*6,71,"mV",SUB);
-    text(267,71,!d->count ? "--" : d->host ? "已连接" : "未检测到",d->host ? MINT : SUB);
+    text(267,71,!d->count ? "--" : d->host ? TR("已连接","Yes") : TR("未检测到","No"),d->host ? MINT : SUB);
     snprintf(s,sizeof s,"IO2 %d mV",d->io2_mv);
     text(160,87,d->io2_valid ? s : "IO2 -- mV",d->io2_valid ? MINT : SUB);
     battery_plot(d);
@@ -2039,9 +2040,9 @@ static void draw_screen(app_t *a,const thermal_t *f)
     }
     if (a->page==PICK && !app_pick_ready(a)) {
         rect(0,0,WIDTH,HEIGHT,BG);
-        text(160,85,"正在等待新热帧",AMBER);
-        text(160,117,"收到热帧后可继续选点",MUTE);
-        button(a,CANCEL_PICK,256,162,64,53,"取消");
+        text(160,85,TR("正在等待新热帧","Waiting for new frame"),AMBER);
+        text(160,117,TR("收到热帧后可继续选点","Wait for a frame to pick"),MUTE);
+        button(a,CANCEL_PICK,256,162,64,53,TR("取消","Cancel"));
         overlay(a);
         return;
     }
@@ -2066,7 +2067,7 @@ static void draw_screen(app_t *a,const thermal_t *f)
         rect(0,0,WIDTH,24,BG);
         back_button(a,72,24);
         a->hits[0].h=40;
-        text(196,12,"仅预览 无测温数据",AMBER);
+        text(196,12,TR("仅预览 无测温数据","Preview only. No data"),AMBER);
         overlay(a);
         return;
     }
@@ -2093,7 +2094,7 @@ static void draw_screen(app_t *a,const thermal_t *f)
     overlay(a);
     if (scale==10 && f->overrange_count) {
         rect(208,4,48,21,0x7804);
-        text(232,14,"超量程",WHITE);
+        text(232,14,TR("超量程","Over"),WHITE);
     }
 }
 

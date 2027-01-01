@@ -1,3 +1,4 @@
+#include "language.h"
 #include "sensor.h"
 #include "microphone.h"
 #include "ui.h"
@@ -49,14 +50,14 @@ static uint32_t now_ms(void)
 static const char *reason(int rc)
 {
     switch (rc) {
-        case SENSOR_ABSENT: return "未检测到探头";
-        case SENSOR_CONFIG: return "探头配置异常";
-        case SENSOR_FORMAT: return "请切换至物温输出模式";
-        case SENSOR_INIT: return "探头初始化失败";
-        case SENSOR_OVERLAP: return "探头数据跨帧";
-        case SENSOR_INVALID: return "温度帧无效";
-        case SENSOR_WAIT: return "读取探头超时";
-        default: return "I2C 通信错误";
+        case SENSOR_ABSENT: return TR("未检测到探头","No sensor found");
+        case SENSOR_CONFIG: return TR("探头配置异常","Sensor setup error");
+        case SENSOR_FORMAT: return TR("请切换至物温输出模式","Select object temp mode");
+        case SENSOR_INIT: return TR("探头初始化失败","Sensor init failed");
+        case SENSOR_OVERLAP: return TR("探头数据跨帧","Mixed sensor frames");
+        case SENSOR_INVALID: return TR("温度帧无效","Invalid frame");
+        case SENSOR_WAIT: return TR("读取探头超时","Sensor timeout");
+        default: return TR("I2C 通信错误","I2C error");
     }
 }
 
@@ -344,7 +345,7 @@ void app_main(void)
     network_device_init(&app,prefs!=PREFS_FACTORY_ERROR);
     int backlight=app_backlight(&app);
     screen_rotate(app.prefs.rotate);
-    if (app.page==HOME) ui_status("正在检测探头",false,app.battery);
+    if (app.page==HOME) ui_status(TR("正在检测探头","Checking sensor"),false,app.battery);
     else ui_draw(&app,&visible);
     screen_present(canvas);
     screen_brightness(backlight);
@@ -375,7 +376,7 @@ void app_main(void)
             int result=atomic_load(&factory_result);
             if (result!=FACTORY_RESULT_WAIT) {
                 app_factory_finished(&app,result!=FACTORY_RESULT_NVS);
-                if (result==FACTORY_RESULT_RATE) app_notice(&app,"设置已恢复 探头切档失败");
+                if (result==FACTORY_RESULT_RATE) app_notice(&app,TR("设置已恢复 探头切档失败","Reset OK. Rate failed"));
             }
         }
         uint32_t activity=atomic_load(&capture_activity);
@@ -450,7 +451,7 @@ void app_main(void)
             if (start-sleep_started>=SLEEP_PREPARE_MS) {
                 atomic_store(&park_capture,false);
                 app_activity(&app);
-                app_notice(&app,"关机准备超时 请重试");
+                app_notice(&app,TR("关机准备超时 请重试","Shutdown timed out. Retry"));
             } else if ((generation&3)==PAUSED_MODE && atomic_load(&sleep_ready_generation)==generation &&
                        network_sleep(true) && start-touch_quiet_since>=TOUCH_RELEASE_MS) {
                 atomic_store(&park_capture,true);
@@ -459,7 +460,7 @@ void app_main(void)
                     atomic_store(&park_capture,false);
                     ESP_LOGW(TAG,"Deep sleep returned: %s",esp_err_to_name(rc));
                     app_activity(&app);
-                    app_notice(&app,"未能进入深睡 请重试");
+                    app_notice(&app,TR("未能进入深睡 请重试","Sleep failed. Retry"));
                 }
             }
             continue;
@@ -497,7 +498,7 @@ void app_main(void)
         if (app.apply && !app.waiting && app.target_hz!=app.hz) {
             xQueueOverwrite(requests,&app.target_hz);
             app.waiting=true;
-            app_notice(&app,"正在切档 请保持供电");
+            app_notice(&app,TR("正在切档 请保持供电","Switching. Keep power on"));
         }
         rate_reply_t result;
         if (app.apply && (!app.waiting || xQueueReceive(replies,&result,0)==pdPASS)) {
@@ -520,7 +521,7 @@ void app_main(void)
             if (fresh || app.dirty) {
                 app.dirty=false;
                 bool active_error=in.generation==generation && in.fault!=SENSOR_FRAME;
-                const char *status=resuming ? "正在唤醒探头" : !in.errors && !in.seq ? "正在检测探头" :
+                const char *status=resuming ? TR("正在唤醒探头","Waking sensor") : !in.errors && !in.seq ? TR("正在检测探头","Checking sensor") :
                     reason(active_error ? in.fault : SENSOR_WAIT);
                 ui_fault(&app,status,!resuming && active_error ? in.recover : 0);
                 screen_present(canvas);

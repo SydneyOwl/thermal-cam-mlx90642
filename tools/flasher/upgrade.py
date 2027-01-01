@@ -20,8 +20,6 @@ PARTITIONS = 0x8000
 NVS = 0x9000
 OTA_DATA = 0xE000
 SLOTS = (0x410000, 0x810000)
-OTA_VERSION = (0, 5, 0, 0, 0)
-ERASED = b"\xff" * SECTOR
 PROJECT = b"mlx90642_es3x28p"
 VERSION = r"(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)(\d+))?"
 
@@ -36,7 +34,6 @@ def table(entries):
 
 NVS_ENTRY = entry(1, 2, NVS, OTA_DATA-NVS, b"nvs")
 FACTORY_ENTRY = entry(0, 0, APP, LIMIT, b"factory")
-TABLE = table(NVS_ENTRY + FACTORY_ENTRY)
 OTA_TABLE = table(NVS_ENTRY + entry(1, 0, OTA_DATA, 2*SECTOR, b"otadata") + FACTORY_ENTRY +
                   entry(0, 0x10, SLOTS[0], LIMIT, b"ota_0") + entry(0, 0x11, SLOTS[1], LIMIT, b"ota_1"))
 
@@ -54,22 +51,20 @@ def version_key(version):
 
 
 def latest(folder):
-    """Prefer the USB package, then the app image, at the highest release version."""
+    """Find the newest complete USB package in a release directory."""
     candidates = []
-    for mask, priority in (("mlx90642-es3x28p-v*-usb.zip", 1),
-                           ("platformio/v*/mlx90642-es3x28p-v*-app.bin", 0)):
-        for path in folder.glob(mask):
-            v = path.name.split("-v", 1)[1].rsplit("-", 1)[0]
-            if re.fullmatch(VERSION, v):
-                candidates.append((version_key(v), priority, path))
-    return max(candidates)[2] if candidates else None
+    for path in folder.glob("mlx90642-es3x28p-v*-usb.zip"):
+        match = re.fullmatch(rf"mlx90642-es3x28p-v({VERSION})(?:-zh|-en)?-usb\.zip", path.name)
+        if match:
+            candidates.append((version_key(match[1]), path))
+    return max(candidates)[1] if candidates else None
 
 
 def app_version(data):
     require(len(data) >= 112 and data[32:36] == b"\x32\x54\xcd\xab" and
             data[80:112].split(b"\0")[0] == PROJECT, "未识别到本项目的热像仪应用。")
     v = data[48:80].split(b"\0")[0].decode("ascii", "replace")
-    require(version_key(v) >= (0, 2, 0, 0, 0), "旧版分区不兼容，不能仅升级应用。")
+    version_key(v)
     return v
 
 
@@ -84,12 +79,6 @@ def check_image(data, exact=True):
     end = (pos + 16) & ~15  # ESP image checksum ends on a 16-byte boundary
     require(end + 32 <= len(data) and (not exact or end + 32 == len(data)), "镜像长度异常。")
     require(sha256(data[:end]).digest() == data[end:end + 32], "镜像内部 SHA-256 校验失败。")
-
-
-def check_prefix(data):
-    require(len(data) >= APP and data[PARTITIONS:NVS] == TABLE.ljust(SECTOR, b"\xff"),
-            "分区与热像仪不一致，已阻止写入。")
-    check_image(data[:PARTITIONS], exact=False)
 
 
 def check_manifest(manifest, name, data):
@@ -118,10 +107,9 @@ class Image:
         return sha256(self.bootloader + self.partitions + self.app).hexdigest()
 
 
-def read_ota_bundle(read, version):
+def read_ota_bundle(read, version, hashes):
     base = f"mlx90642-es3x28p-v{version}"
     files = {}
-    hashes = read("SHA256SUMS",8192)
     for kind, limit in (("bootloader",PARTITIONS), ("partitions",SECTOR), ("app",LIMIT)):
         name = f"{base}-{kind}.bin"
         files[kind] = read(name,limit)
@@ -145,51 +133,26 @@ def load_image(path):
             return item.read_bytes()
 
         version = read("VERSION.txt",64).decode("ascii").strip()
-        require(version_key(version)>=OTA_VERSION,"目录模式仅支持分段 OTA USB 包。")
-        return read_ota_bundle(read,version)
-    size = path.stat().st_size
-    require(0 < size <= 12 * 1024 * 1024, "文件为空或过大。")
-    suffix = path.suffix.lower()
-    expected = None
-    if suffix == ".zip":
-        with ZipFile(path) as z:
-            names = z.namelist()
-            bins = [n for n in names if n.lower().endswith(".bin")]
-            require(len(names) <= 32 and len(names) == len(set(names)), "USB 固件包包含重复或额外文件。")
+        version_key(version)
+        return read_ota_bundle(read,version,read("SHA256SUMS",8192))
+    require(path.suffix.lower()==".zip", "请选择完整的 USB ZIP 包。")
+    require(0 < path.stat().st_size <= 12 * 1024 * 1024, "文件为空或过大。")
+    with ZipFile(path) as z:
+        names = z.namelist()
+        require(len(names)==3, "USB 包应只包含三个分段镜像。")
 
-            def read(name, limit):
-                require(name in names and z.getinfo(name).file_size <= limit, "固件包缺少必需文件或大小异常。")
-                return z.read(name)
+        def read(name, limit):
+            require(name in names and z.getinfo(name).file_size <= limit, "固件包缺少必需文件或大小异常。")
+            return z.read(name)
 
-            expected = read("VERSION.txt", 64).decode("ascii").strip()
-            if version_key(expected)>=OTA_VERSION:
-                require(set(bins)=={f"mlx90642-es3x28p-v{expected}-{part}.bin" for part in
-                                   ("bootloader","partitions","app")}, "OTA USB 包应包含三个分段镜像。")
-                return read_ota_bundle(read,expected)
-            require(len(bins)==1,"旧 USB 包内应只有一个完整镜像。")
-            require(bins[0] == f"mlx90642-es3x28p-v{expected}-full.bin", "固件包内版本与镜像名不一致。")
-            data = read(bins[0], APP + LIMIT)
-            check_manifest(read("SHA256SUMS", 8192), bins[0], data)
-            manifest = True
-    else:
-        require(suffix == ".bin" and size <= APP + LIMIT, "请选择 USB ZIP 包或项目 BIN 镜像。")
-        data = path.read_bytes()
-        sums = path.with_name("SHA256SUMS")
-        manifest = sums.is_file()
-        if manifest:
-            require(sums.stat().st_size <= 65536, "校验清单过大。")
-            check_manifest(sums.read_bytes(), path.name, data)
-    full = data[32:36] != b"\x32\x54\xcd\xab"
-    if full:
-        check_prefix(data)
-        data = data[APP:]
-    require(expected is None or full, "USB 包内不是完整镜像。")
-    require(len(data) <= LIMIT, "应用超过 4 MiB 分区容量。")
-    check_image(data)
-    version = app_version(data)
-    require(expected is None or expected == version, "应用版本与固件包不符。")
-    require(version_key(version)<OTA_VERSION,"此版本请使用包含引导和分区表的 OTA USB 包。")
-    return Image(version, data, "USB 固件包" if expected else ("完整镜像" if full else "应用镜像"), manifest)
+        match = re.fullmatch(rf"mlx90642-es3x28p-v({VERSION})-app\.bin",
+                             next((n for n in names if n.endswith("-app.bin")), ""))
+        require(match, "USB 包缺少带版本号的应用镜像。")
+        version = match[1]
+        require(set(names)=={f"mlx90642-es3x28p-v{version}-{part}.bin" for part in
+                             ("bootloader","partitions","app")}, "USB 包中的镜像名称或版本不一致。")
+        hashes = z.comment.partition(b"\n\n")[0]
+        return read_ota_bundle(read,version,hashes)
 
 
 def platformio():
@@ -258,8 +221,6 @@ def selected_ota(prefix):
 
 def layout(prefix):
     raw = prefix[PARTITIONS:NVS]
-    if raw==TABLE.ljust(SECTOR,b"\xff"):
-        return "legacy"
     if raw==OTA_TABLE.ljust(SECTOR,b"\xff"):
         return "ota"
     return None
@@ -295,21 +256,21 @@ def backup_data(path, identity, prefix, factory, active):
         archive.writestr("identity.json",json.dumps(metadata))
         for name,data in files.items():
             archive.writestr(name,data)
-    require(read_backup(temp,identity)==(prefix,factory,active),"迁移备份回读不一致，未开始写入。")
+    require(read_backup(temp,identity)==(prefix,factory,active),"升级备份回读不一致，未开始写入。")
     os.replace(temp,path)
 
 
 def read_backup(path, identity):
     with ZipFile(path) as archive:
         metadata = json.loads(archive.read("identity.json"))
-        require(metadata["identity"]==identity,"迁移备份与本设备或升级包不一致。")
+        require(metadata["identity"]==identity,"升级备份与本设备或升级包不一致。")
         names = ("prefix.bin","factory.bin","active.bin")
         for name, maximum in zip(names,(APP,LIMIT,LIMIT)):
-            require(archive.getinfo(name).file_size<=maximum,"迁移备份尺寸异常。")
+            require(archive.getinfo(name).file_size<=maximum,"升级备份尺寸异常。")
         prefix,factory,active = data = tuple(archive.read(name) for name in names)
         require(len(prefix)==APP and all(sha256(value).hexdigest()==metadata["hashes"][name]
-                for name,value in zip(names,data)),"迁移备份校验失败。")
-    require(layout(prefix) is not None,"迁移备份中的分区不兼容。")
+                for name,value in zip(names,data)),"升级备份校验失败。")
+    require(layout(prefix) is not None,"升级备份中的分区不兼容。")
     check_image(prefix[:PARTITIONS],exact=False)
     check_image(factory)
     app_version(factory)
@@ -333,9 +294,10 @@ def ota_usb(esp, tool, image, backups):
     pending = backups/mac/f"pending-{image.fingerprint}.zip"
     step(7,"正在核对设备、应用和设置区")
     current = read_flash(esp,0,APP)
+    require(layout(current)=="ota","分区表与本项目不符，已阻止写入。")
     if pending.is_file():
         before,factory,active = read_backup(pending,identity)
-        if current[NVS:OTA_DATA]!=before[NVS:OTA_DATA] and layout(current) is not None:
+        if current[NVS:OTA_DATA]!=before[NVS:OTA_DATA]:
             # The owner may have changed settings after the previous boot.
             # A fully recognizable current layout can start a new backup.
             check_image(current[:PARTITIONS],exact=False)
@@ -344,17 +306,16 @@ def ota_usb(esp, tool, image, backups):
             require(current[NVS:OTA_DATA]==before[NVS:OTA_DATA],
                     "设置区与中断前的备份不一致，无法安全继续。")
             require(read_flash(esp,APP,len(factory))==factory,"工厂应用与中断前的备份不一致。")
-            old_seq,_=selected_ota(before) if layout(before)=="ota" else (0,1)
+            old_seq,_=selected_ota(before)
             if active:
                 require(old_seq and read_flash(esp,SLOTS[(old_seq-1)%2],len(active))==active,
                         "原运行应用与中断前的备份不一致。")
             print("已核对中断前的备份，继续相同的写入计划。")
     if not pending.is_file():
         before=current
-        require(layout(before) is not None,"无法识别旧版或 OTA 分区，已阻止写入。")
         check_image(before[:PARTITIONS],exact=False)
         factory=installed_app(esp,APP)
-        old_seq,_=selected_ota(before) if layout(before)=="ota" else (0,1)
+        old_seq,_=selected_ota(before)
         active=b""
         if old_seq:
             try:
@@ -365,8 +326,7 @@ def ota_usb(esp, tool, image, backups):
             step(98,"设备已选中相同镜像")
             return
         backup_data(pending,identity,before,factory,active)
-    legacy=layout(before)=="legacy"
-    seq,sector=selected_ota(before) if not legacy else (0,1)
+    seq,sector=selected_ota(before)
     next_seq=seq+1
     require(next_seq<0xffffffff,"OTA 启动序号已达到上限。")
     slot=SLOTS[(next_seq-1)%2]
@@ -374,24 +334,17 @@ def ota_usb(esp, tool, image, backups):
     esp.WRITE_FLASH_ATTEMPTS=1
     step(19,"正在写入并回读目标 OTA 槽")
     write_verified(esp,tool,slot,image.app,"OTA 应用")
-    if legacy:
-        step(55,"正在写入带回滚的引导和分区表")
-        write_verified(esp,tool,0,image.bootloader,"引导程序")
-        if layout(current)!="ota":
-            for offset in (OTA_DATA,OTA_DATA+SECTOR):
-                write_verified(esp,tool,offset,ERASED,"初始化 OTA 选择区")
-        write_verified(esp,tool,PARTITIONS,image.partitions.ljust(SECTOR,b"\xff"),"分区表")
 
     def verify_preserved(prefix):
         require(layout(prefix)=="ota","OTA 分区表回读失败。")
-        expected_boot=image.bootloader if legacy else before[:PARTITIONS]
+        expected_boot=before[:PARTITIONS]
         require(prefix[:len(expected_boot)]==expected_boot,"引导程序回读失败。")
         require(prefix[NVS:OTA_DATA]==before[NVS:OTA_DATA],"设置区与升级前不同。")
         require(read_flash(esp,APP,len(factory))==factory,"工厂应用与升级前不同。")
         if active:
             require(read_flash(esp,SLOTS[(seq-1)%2],len(active))==active,"原运行应用与升级前不同。")
         keep=OTA_DATA+sector*SECTOR
-        expected_selector=ERASED if legacy else before[keep:keep+SECTOR]
+        expected_selector=before[keep:keep+SECTOR]
         require(prefix[keep:keep+SECTOR]==expected_selector,"备用 OTA 选择扇区发生了变化。")
 
     step(79,"正在核对保留区和回退应用")
@@ -408,40 +361,7 @@ def ota_usb(esp, tool, image, backups):
 def update(esp, tool, image, backups=None):
     require(tool.detect_flash_size(esp) == "16MB", "Flash 容量不是 16 MB，已阻止写入。")
     esp.flash_set_parameters(16 * 1024 * 1024)
-    if image.bootloader:
-        ota_usb(esp,tool,image,Path(backups) if backups is not None else backup_dir())
-        return
-    step(10, "正在核对分区和原有固件")
-    before = esp.read_flash(0, APP + 112)
-    check_prefix(before)
-    require(len(before) == APP + 112, "设备分区读取不完整。")
-    old = app_version(before[APP:])
-    print(f"板上 v{old} → v{image.version}  |  仅更新应用 0x10000")
-    stream = BytesIO(image.app)
-    stream.name = "application.bin"
-    args = SimpleNamespace(addr_filename=[(APP, stream)], chip="esp32s3",
-                           flash_mode="keep", flash_size="keep", flash_freq="keep",
-                           no_stub=False, compress=True, no_compress=False,
-                           force=False, erase_all=False, encrypt=False, encrypt_files=None)
-    # A disconnected port must go through device and layout checks again.
-    esp.WRITE_FLASH_ATTEMPTS = 1
-    step(18, "正在写入应用，请勿断开 USB")
-    tool.write_flash(esp, args)
-    step(72, "正在回读应用和设置区")
-    total = APP + len(image.app)
-    last = 72
-
-    def progress(done, length):
-        nonlocal last
-        percent = 72 + int(25 * done / length)
-        if percent > last:
-            last = percent
-            step(percent, "正在回读应用和设置区")
-
-    after = esp.read_flash(0, total, progress)
-    require(after[:APP] == before[:APP], "引导、分区或设置区与升级前不同，请检查设备。")
-    require(after[APP:] == image.app, "应用回读不一致，请保持连接并重试。")
-    step(98, "回读一致，正在重启设备")
+    ota_usb(esp,tool,image,Path(backups) if backups is not None else backup_dir())
 
 
 def flash(port, serial, baud, path, digest):

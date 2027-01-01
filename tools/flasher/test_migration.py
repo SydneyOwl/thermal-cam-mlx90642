@@ -1,4 +1,4 @@
-"""Exercise USB migration against the esptool worker and simulated flash."""
+"""Exercise dual-slot USB upgrades against the esptool worker and simulated flash."""
 from contextlib import redirect_stdout
 from hashlib import sha256
 from io import StringIO
@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 import upgrade as u
 from test_upgrade import MemoryBoard
-from fixtures import APP, FULL, BOOT, VERSION
+from fixtures import APP, FULL, BOOT
 
 
 def image_end(image):
@@ -78,9 +78,8 @@ class MigrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tool,_=u.load_tool()
-        cls.first=artifact("0.5.0")
-        cls.next=artifact("0.5.1")
-        cls.legacy=u.Image(VERSION,APP,"legacy",False)
+        cls.first=artifact("0.1.0")
+        cls.next=artifact("0.1.1")
 
     def setUp(self):
         folder=TemporaryDirectory()
@@ -105,7 +104,7 @@ class MigrationTests(unittest.TestCase):
             self.assertTrue(end<=u.NVS or offset>=u.OTA_DATA)
         self.assertFalse(list(self.backups.glob("*/pending-*.zip")))
 
-    def test_migrate_then_update_inactive_slot(self):
+    def test_first_then_update_inactive_slot(self):
         board=Board()
         settings=board.memory[u.NVS:u.OTA_DATA]
         factory=u.installed_app(board,u.APP)
@@ -121,7 +120,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(len(list(self.backups.glob("*/*.zip"))),2)
 
     def test_restart_same_bundle_after_interrupted_writes(self):
-        for offset in (u.SLOTS[0],u.PARTITIONS,u.OTA_DATA):
+        for offset in (u.SLOTS[0],u.OTA_DATA):
             with self.subTest(offset=offset):
                 board=Board()
                 settings=board.memory[u.NVS:u.OTA_DATA]
@@ -134,14 +133,24 @@ class MigrationTests(unittest.TestCase):
                 self.update(board,self.first)
                 self.check_board(board,settings,factory,1,self.first)
 
-    def test_reject_cross_layout_and_preserve_selection_on_readback_failure(self):
+    def test_preserve_selection_on_readback_failure(self):
         board=Board()
         board.alter_settings=True
         with self.assertRaisesRegex(ValueError,"设置区"):
             self.update(board,self.first)
         self.assertEqual(u.selected_ota(board.memory[:u.APP])[0],0)
-        with self.assertRaisesRegex(ValueError,"分区"):
-            self.update(board,self.legacy)
+    def test_wrong_board_stops_before_writing(self):
+        for address in (0, u.PARTITIONS, u.APP + 80):
+            board = Board()
+            board.memory[address] ^= 1
+            with self.assertRaises(ValueError):
+                self.update(board, self.first)
+            self.assertFalse(board.writes)
+        board = Board()
+        board.flash_id = lambda: 0x1740ef
+        with self.assertRaisesRegex(ValueError, "16 MB"):
+            self.update(board, self.first)
+        self.assertFalse(board.writes)
 
     def test_split_package_requires_correct_hashes(self):
         path=self.backups/"image.zip"
@@ -151,8 +160,7 @@ class MigrationTests(unittest.TestCase):
         hashes="".join(f"{sha256(data).hexdigest()}  {name}\n" for name,data in files.items())
         for damage in (False,True):
             with ZipFile(path,"w") as z:
-                z.writestr("VERSION.txt",self.first.version)
-                z.writestr("SHA256SUMS",hashes)
+                z.comment=hashes.encode("ascii")
                 for name,data in files.items():
                     z.writestr(name,data+b"\x00" if damage and name.endswith("-partitions.bin") else data)
             if damage:

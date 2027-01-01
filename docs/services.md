@@ -1,12 +1,12 @@
 # 用 Release Dispatcher 给热像仪做 OTA 更新
 
-[项目首页](../README.md) · [RD 开源仓库](https://github.com/SydneyOwl/release-dispatcher) · [RD 中文指南](https://github.com/SydneyOwl/release-dispatcher/blob/master/README_CN.md) · [USB 升级](../firmware/烧录说明.md)
+[项目首页](../README.md) · [RD 开源仓库](https://github.com/SydneyOwl/release-dispatcher) · [RD 中文指南](https://github.com/SydneyOwl/release-dispatcher/blob/master/README_CN.md) · [USB 升级](../firmware/README.md#usb-升级)
 
 [Release Dispatcher（RD）](https://github.com/SydneyOwl/release-dispatcher) 是我们另一个开源项目。你可以在自己的服务器上运行它，通过网页发布应用固件、管理设备备份。热像仪通过 Wi-Fi 获取并验证签名清单，将新固件写入备用槽。镜像通过校验后才会切换启动槽。
 
-**公开版默认关闭 OTA 和云备份。** 只想用 USB 升级，可以直接看[烧录说明](../firmware/烧录说明.md)。想试 OTA，准备一台能运行 Docker Compose 的服务器、一个设备能访问的 HTTPS 域名，以及一台有触摸屏的热像仪。首次用 USB 写入带自己服务配置的固件，之后再从设备检查更新。
+**公开版默认关闭 OTA 和云备份。** 只想用 USB 升级，可以直接看[烧录说明](../firmware/README.md#usb-升级)。想试 OTA，准备一台能运行 Docker Compose 的服务器、一个设备能访问的 HTTPS 域名，以及一台有触摸屏的热像仪。首次用 USB 写入带自己服务配置的固件，之后再从设备检查更新。
 
-下面用一台设备从 `v0.22.12` 升到 `v0.22.13` 举例。后者只是演示用的版本号。所有屏幕截图来自[开源版离线模拟器](../firmware/prototype.html)，网络和安装进度都是模拟的。
+下面用一台设备从 `v0.1.0` 升到 `v0.1.1` 举例。后者只是演示用的版本号，截图中的示例版本可能不同。所有屏幕截图来自[开源版离线模拟器](../firmware/prototype.html)，网络和安装进度都是模拟的。
 
 [部署 RD](#部署-rd) · [新建项目](#新建项目) · [首次接入](#首次接入) · [发布下一版](#发布下一版) · [云备份](#云备份与还原) · [排错](#常见问题) · [接口](#设备端接口)
 
@@ -87,18 +87,18 @@ Get-Content .pio/build/es3x28p/rd_build_mode.txt
 ### 用 USB 完成首次安装
 
 - **空白板**　在保留上述配置的终端按[空白板初装](../firmware/README.md#空白板初装)写入引导程序、分区表和应用。
-- **已经运行本项目兼容固件的板子**　运行下列命令生成私用 USB 包，并预览所选文件和端口。示例假设当前编译的是 `v0.22.12`，请按实际版本和端口修改。
+- **已经运行本项目兼容固件的板子**　运行下列命令生成私用 USB 包，并预览所选文件和端口。示例假设当前编译的是 `v0.1.0`，请按实际版本和端口修改。
 
 ```powershell
 & $py -B -X utf8 ../tools/firmware-build/package.py --platformio --configured
 if ($LASTEXITCODE) { throw '分段打包失败' }
 & $py -B -X utf8 ../tools/firmware-build/deliver.py --configured
 if ($LASTEXITCODE) { throw 'USB 打包失败' }
-$zip = (Resolve-Path -LiteralPath '.\release\private\mlx90642-es3x28p-v0.22.12-usb.zip').Path
+$zip = (Resolve-Path -LiteralPath '.\release\private\mlx90642-es3x28p-v0.1.0-usb.zip').Path
 .\flash.ps1 -Port COM7 -Package $zip -WhatIf
 ```
 
-`-WhatIf` 只预览参数。按[USB 升级说明](../firmware/烧录说明.md)确认现有分区兼容、已备份并核对端口，再去掉 `-WhatIf` 执行。请保留 `-Package $zip`，避免选中同版本的公开包。
+`-WhatIf` 只预览参数。按[USB 升级说明](../firmware/README.md#usb-升级)确认现有分区兼容、已备份并核对端口，再去掉 `-WhatIf` 执行。请保留 `-Package $zip`，避免选中同版本的公开包。
 
 重启后，进入「系统设置 → 联网与更新 → Wi-Fi 设置」连上网络，返回点「检查更新」。如果项目中还没有在架版本，设备应显示「已是最新版本」。这一步可以先确认设备能访问 RD，再准备第一次 OTA。
 
@@ -106,9 +106,9 @@ $zip = (Resolve-Path -LiteralPath '.\release\private\mlx90642-es3x28p-v0.22.12-u
 
 ### 编译与上传
 
-1. 在自己的开发副本中修改 [firmware/CMakeLists.txt](../firmware/CMakeLists.txt) 的 `set(PROJECT_VER "0.22.12")`，把版本改为 `0.22.13`。固件版本不带 `v`，RD 的 Tag 带 `v`。
+1. 在构建终端执行 `$env:MLX_VERSION = "0.1.1"`，保留到打包结束。固件版本不带 `v`，RD 的 Tag 带 `v`。
 2. 保留首次接入时的 `MLX_RD_CONFIG`，重新执行[构建命令](#构建并检查模式)，核对进程成功退出、模式为 `configured`。重新打开终端时要再次设置变量。**后续 OTA 版本也要保留设备配置**，否则设备装上公开版后，下次需要通过 USB 重新接入。
-3. 在 RD 中选中该项目，进入「版本发布」，新建草稿。填入 `v0.22.13` 和版本说明，后台自动计算构建号 `22013`。
+3. 在 RD 中选中该项目，进入「版本发布」，新建草稿。填入 `v0.1.1` 和版本说明，后台自动计算构建号 `1001`。
 4. 上传 `firmware/.pio/build/es3x28p/firmware.bin`。检查草稿中的文件大小、SHA-256 和校验结果，核对无误后确认发布。只保存草稿时，设备看不到新版本。
 
 | 用途 | 应选择的文件 |
@@ -123,11 +123,11 @@ $zip = (Resolve-Path -LiteralPath '.\release\private\mlx90642-es3x28p-v0.22.12-u
 
 | 连接 Wi-Fi 后点「检查更新」 | 确认目标版本后点「继续安装」 | 接好电源，再点「确认安装」 |
 | :---: | :---: | :---: |
-| ![开源版模拟器的联网与更新页，Wi-Fi 已连接](images/ota-settings.png) | ![开源版模拟器提示从 v0.22.12 升到 v0.22.13](images/ota-available.png) | ![开源版模拟器提示保留校准、设备设置和 SD 卡存档](images/ota-confirm.png) |
+| ![开源版模拟器的联网与更新页，Wi-Fi 已连接](images/ota-settings.png) | ![开源版模拟器提示有新版本](images/ota-available.png) | ![开源版模拟器提示保留校准、设备设置和 SD 卡存档](images/ota-confirm.png) |
 
 **从下载开始到重启完成，请保持供电。** 通常设备先将完整镜像下载到 PSRAM，校验后再显示写入进度。如果无法为整包分配连续内存，设备会边下载边写入备用槽，随后校验，不会单独显示「正在写入」。
 
-重启自检完成后，打开「系统设置 → 系统维护 → 设备信息」，确认版本已更新到示例中的 `v0.22.13`。再次检查更新，应显示「已是最新版本」。
+重启自检完成后，打开「系统设置 → 系统维护 → 设备信息」，确认版本已更新到示例中的 `v0.1.1`。再次检查更新，应显示「已是最新版本」。
 
 <details>
 <summary>查看下载与写入进度</summary>
@@ -199,6 +199,6 @@ Get-Content .pio/build/es3x28p/rd_build_mode.txt
 | `GET /backups` | 返回含 `items` 数组的 JSON。设备取第一条本机文件名匹配的记录，服务端应按从新到旧排序 |
 | `GET /backups/{id}/download` | 返回原密文、确切长度以及匹配的 `X-Backup-ID`、`X-SHA256` 头 |
 
-清单使用 `schema=1`、`project=thermal-imager-esp32`、`target=esp32-s3`，字段还包括 `tag`、`build`、`size` 和 64 位小写十六进制 `sha256`，可附 `notes`。例如 `v0.22.12` 对应 `0 × 1000000 + 22 × 1000 + 12 = 22012`。清单上限 32 KiB，外层响应上限 44 KiB。应用通过校验后切换启动槽，启动自检与[ESP-IDF 回滚](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-reference/system/ota.html)配合。
+清单使用 `schema=1`、`project=thermal-imager-esp32`、`target=esp32-s3`，字段还包括 `tag`、`build`、`size` 和 64 位小写十六进制 `sha256`，可附 `notes`。例如 `v0.1.0` 对应 `0 × 1000000 + 1 × 1000 + 0 = 1000`。清单上限 32 KiB，外层响应上限 44 KiB。应用通过校验后切换启动槽，启动自检与[ESP-IDF 回滚](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-reference/system/ota.html)配合。
 
 备份记录至少含 `id`、`filename`、`sha256`、`configVersion` 和 `size`。ID 为 24 位 URL 安全字符，配置版本为 `mlx-nvs-1`。测试报文见 [backup_test.c](../firmware/tests/backup_test.c) 和 [ota_manifest.c](../firmware/tests/ota_manifest.c)。

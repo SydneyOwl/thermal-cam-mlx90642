@@ -3,7 +3,17 @@ set(IDF_TARGET "esp32s3" CACHE STRING "ES3C28P / ES3N28P")
 if(NOT IDF_TARGET STREQUAL "esp32s3")
     message(FATAL_ERROR "This PCB requires ESP32-S3")
 endif()
-set(PROJECT_VER "0.22.12")
+if(NOT PYTHON)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(PYTHON "${Python3_EXECUTABLE}")
+endif()
+execute_process(
+    COMMAND "${PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/../tools/firmware-build/firmware_version.py"
+    OUTPUT_VARIABLE PROJECT_VER OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE version_result)
+if(NOT version_result EQUAL 0)
+    message(FATAL_ERROR "Cannot resolve firmware version. Set MLX_VERSION=X.Y.Z")
+endif()
 if(NOT EXTRA_COMPONENT_DIRS)
     set(EXTRA_COMPONENT_DIRS "src")
 endif()

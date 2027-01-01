@@ -1,11 +1,13 @@
 # MLX90642BCB 手持热成像仪
 
+[English README](README.en.md) · [固件下载与使用](#固件下载与使用)
+
 > 笔者和codex老师合作制作出了一款简易手持式热成像仪，实际使用体验不错，分享给大家。readme直接交给codex老师编写了，大概审核了下没大问题；如有错漏请见谅
 
 这是一款基于 ESP32-S3 和 MLX90642BCB 的手持仪器。
 32 × 24 个测温点绘制在 320 × 240 的触摸屏上。拍完照片或录像后，可以在相册里换测温点、比较温差、重新调色，或把温度导出成 CSV。
 
-[**固件 v0.22.12**](CHANGELOG.md) · [硬件与接线](docs/hardware.md) · [构建与烧录](firmware/README.md) · [外壳与打印](enclosure-v2/README.md) · [OTA 接入](docs/services.md) · [开发与测试](docs/development.md) · [免责声明](#免责声明)
+[**固件更新记录**](CHANGELOG.md) · [硬件与接线](docs/hardware.md) · [构建与烧录](firmware/README.md) · [外壳与打印](enclosure-v2/README.md) · [OTA 接入](docs/services.md) · [开发与测试](docs/development.md) · [免责声明](#免责声明)
 
 <table>
 <tr>
@@ -65,7 +67,7 @@
 
 ## 开源版界面
 
-下面的画面截自开源版 v0.22.12 [离线模拟器](firmware/prototype.html)，分辨率与设备屏幕相同，均为 320 × 240。热源、声音和网络状态均为模拟输入。
+下面的画面截自开源版 [离线模拟器](firmware/prototype.html)，分辨率与设备屏幕相同，均为 320 × 240。热源、声音和网络状态均为模拟输入。
 
 | 四个入口 | 实时热像 · 彩虹配色 | 相册复测 · 两点温差 |
 | :---: | :---: | :---: |
@@ -77,6 +79,33 @@
 
 无触摸的 ES3N28P 开机直接显示热像，无法使用触摸菜单。
 
+## 固件下载与使用
+
+在仓库 **Releases** 中下载 `*-zh-usb.zip`（中文）或 `*-en-usb.zip`（英文）。语言在编译时确定，换语言需刷对应包。用 `Get-FileHash .\文件名.zip` 对照发布说明中的 SHA-256。每个 ZIP 只有引导程序、分区表和应用三个 BIN。使用屏幕板 USB 数据口，关闭串口监视器，将 `COM7` 换成实际端口。
+
+**确认是空白板时**，将对应语言的 ZIP 解压到独立目录，在该目录打开 PowerShell，把 `X.Y.Z` 换成文件名里的版本号。以下命令适用于 LCDWiki ES3C28P / ES3N28P V1.0、16 MB Flash。引导程序写入 `0x0`，分区表写入 `0x8000`，应用写入 `0x10000`。**切勿把应用 BIN 写到 0x0。**
+
+```powershell
+python -m pip install "esptool==4.9.0"
+$base = "mlx90642-es3x28p-vX.Y.Z"
+python -m esptool --chip esp32s3 --port COM7 --baud 460800 write_flash --flash_mode dio --flash_freq 80m --flash_size 16MB 0x0 "$base-bootloader.bin" 0x8000 "$base-partitions.bin" 0x10000 "$base-app.bin"
+```
+
+**已有本项目固件或要切换语言时**，先结束录像、备份重要文件并安全弹出 SD 卡。安装 PlatformIO 和项目依赖，在对应版本源码的 `firmware/` 目录打开 PowerShell，将 `$zip` 改为下载的完整 ZIP 路径，保留原包不解压。脚本来自源码仓库。先用 `-WhatIf` 预览，确认后执行最后一条命令，保持供电。
+
+```powershell
+$zip = "C:\Downloads\mlx90642-es3x28p-vX.Y.Z-zh-usb.zip"
+pio device list
+.\flash.ps1 -Port COM7 -Package $zip -WhatIf
+.\flash.ps1 -Port COM7 -Package $zip
+```
+
+详见[初装与保留设置升级](firmware/README.md#usb-升级)。其他项目、分区未知、启用安全启动或 Flash 加密的板子请先确认原方案。
+
+1. 进入「热像仪」，点右上角齿轮 →「测温」。点测可选单个测温点，区域模式依次选两个对角并确认，底栏会显示最低、平均和最高温度。
+2. 插入 FAT32 格式的 microSD 卡。在齿轮 →「照片格式」选择「BMP + THM」，保留温度数据。点右侧色标展开工具栏，可冻结画面、拍照或录像。录像结束点「停止」，等待保存完成。
+3. 回到「相册」，打开照片或暂停录像，进入「复测」→「两点温差」，分别选 A、B 点查看 B 减 A 的温差。也可以重新调色或导出 CSV。取卡前到「系统设置」→「存储管理」点「安全弹出」。
+
 ## 从源码编译
 
 在仓库根目录打开 PowerShell，安装 [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html) 后运行下列命令。首次构建需要联网下载工具链和 ESP-IDF 框架。命令只编译固件。
@@ -85,6 +114,8 @@
 cd firmware
 pio run -e es3x28p
 ```
+
+英文版将最后一行换成 `pio run -e es3x28p-en`。两种语言的[打包和自动发布步骤](firmware/README.md#双语发布)使用同一个版本号。推送 `vX.Y.Z` 标签即可发布，CI 自动写入版本号。
 
 公开构建不需要密钥，**OTA 和云备份默认关闭**。USB 升级、局域网传输和设备调试都可以独立使用。
 
@@ -96,7 +127,7 @@ pio run -e es3x28p
 | --- | --- |
 | 准备物料，接好 P4 四根线 | [硬件清单与上电检查](docs/hardware.md) |
 | 选探头方向，导出模型，核对螺丝 | [探头安装](enclosure-v2/PROBE.md) · [整机装配](enclosure-v2/README.md) |
-| 烧录新板，保留设置升级旧板 | [构建与打包](firmware/README.md) · [USB 操作说明](firmware/烧录说明.md) |
+| 烧录新板，保留设置升级旧板 | [构建与打包](firmware/README.md) · [USB 操作说明](firmware/README.md#usb-升级) |
 | 拍照录像，复测和导出温度 | [热像与相册](docs/thermal.md) |
 | 校准触摸，设置亮度与待机，查看电池状态 | [系统与电源](docs/system.md) |
 | 连接 Wi-Fi，整理 SD 卡，使用 FTP 和远程调试 | [连接、存储与隐私](docs/connectivity.md) |
@@ -167,7 +198,7 @@ pio run -e es3x28p
 - **测温与报警**　热图经过插值，实际测温点仍为 32 × 24。反射、表面材质、目标大小和探头温漂都会影响读数。请勿仅凭读数作出医疗判断。高温提示不能替代火灾报警器或安全联锁。
 - **探头适配**　即使同为 MLX90642BCB，不同厂商的模块小板尺寸和镜筒位置也可能不同。打印前请自行测量实物，确认与所选探头座匹配。
 - **装配与充电**　焊接或改线前，拔掉 USB 并断开电池及其他电源。上电前核对电池极性和开关的直流额定值，合盖时确认电池和线材未受挤压。电池鼓包或异常发热时，立即停止使用和充电。
-- **固件与数据**　[烧录前](firmware/烧录说明.md)请核对板型和分区，备份设置及重要文件。写错固件或分区可能导致设备无法启动或数据丢失。
+- **固件与数据**　[烧录前](firmware/README.md#usb-升级)请核对板型和分区，备份设置及重要文件。写错固件或分区可能导致设备无法启动或数据丢失。
 
 ## 许可
 

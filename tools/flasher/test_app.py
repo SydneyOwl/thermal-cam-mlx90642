@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from app import App
-from fixtures import legacy_zip
+from fixtures import usb_zip
 
 
 class GuiTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class GuiTests(unittest.TestCase):
         self.root.withdraw()
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.ui = App(self.root, runner=self.fake, initial=legacy_zip(Path(folder.name)))
+        self.ui = App(self.root, runner=self.fake, initial=usb_zip(Path(folder.name)))
         self.addCleanup(self.ui.close)
         self.settle()
 

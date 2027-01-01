@@ -11,7 +11,7 @@ import zlib
 
 import upgrade as u
 
-from fixtures import APP, BASE, FULL, legacy_zip
+from fixtures import APP, FULL, usb_zip
 
 
 class MemoryBoard:
@@ -83,7 +83,7 @@ class OfflineTests(unittest.TestCase):
         cls.tool, _ = u.load_tool()
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
-        cls.bundle = legacy_zip(Path(folder.name))
+        cls.bundle = usb_zip(Path(folder.name))
         cls.image = u.load_image(cls.bundle)
 
     def setUp(self):
@@ -93,14 +93,18 @@ class OfflineTests(unittest.TestCase):
         output.__enter__()
         self.addCleanup(output.__exit__, None, None, None)
 
-    def test_legacy_formats(self):
-        self.assertEqual(self.image.version, "0.4.2")
+    def test_initial_release(self):
+        self.assertEqual(self.image.version, "0.1.0")
         self.assertEqual(self.image.digest, sha256(APP).hexdigest())
         with tempfile.TemporaryDirectory() as folder:
-            for kind, blob in (("app", APP), ("full", FULL)):
-                path = Path(folder) / f"{BASE}-{kind}.bin"
-                path.write_bytes(blob)
-                self.assertEqual(self.image.app, u.load_image(path).app)
+            with ZipFile(self.bundle) as archive:
+                self.assertEqual(len(archive.namelist()), 3)
+                self.assertTrue(all(n.endswith(".bin") for n in archive.namelist()))
+                archive.extractall(folder)
+                # A local package.py staging directory also has these metadata files.
+                (Path(folder) / "VERSION.txt").write_text(self.image.version)
+                (Path(folder) / "SHA256SUMS").write_bytes(archive.comment)
+            self.assertEqual(self.image, u.load_image(folder))
 
     def test_version_sort(self):
         with tempfile.TemporaryDirectory() as d:
@@ -112,52 +116,15 @@ class OfflineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "测试.bin"
             f.write_bytes(self.image.app)
-            self.assertFalse(u.load_image(f).manifest)
-            f.write_bytes(self.image.app[:-1] + bytes([self.image.app[-1] ^ 1]))
+            with self.assertRaisesRegex(ValueError, "ZIP"):
+                u.load_image(f)
+            damaged = APP[:-1] + bytes([APP[-1] ^ 1])
             with self.assertRaisesRegex(ValueError, "SHA-256"):
-                u.load_image(f)
-            other = bytearray(self.image.app[:-32])
+                u.load_image(usb_zip(Path(d), damaged))
+            other = bytearray(APP[:-32])
             other[80] ^= 1
-            f.write_bytes(other + sha256(other).digest())
             with self.assertRaisesRegex(ValueError, "热像仪"):
-                u.load_image(f)
-            f.write_bytes(self.image.app)
-            (Path(d) / "SHA256SUMS").write_bytes(b"0" * 64 + b"  test.bin\n")
-            with self.assertRaisesRegex(ValueError, "SHA256SUMS"):
-                u.load_image(f)
-            bad = Path(d) / "bad.zip"
-            with ZipFile(bad, "w") as z:
-                z.writestr("VERSION.txt", "0.4.2")
-                z.writestr(f"{BASE}-full.bin", b"broken")
-                z.writestr("SHA256SUMS", f"{'0'*64}  {BASE}-full.bin\n")
-            with self.assertRaisesRegex(ValueError, "SHA256SUMS"):
-                u.load_image(bad)
-
-    def test_real_writer_no_port(self):
-        prefix = bytes(self.board.memory[:u.APP])
-        u.update(self.board, self.tool, self.image)
-        self.assertEqual(self.board.writes, [(u.APP, len(self.image.app))])
-        self.assertEqual(self.board.memory, prefix + self.image.app)
-        self.assertIn("Hash of data verified", self.stdout.getvalue())
-
-    def test_wrong_board_stops_before_writing(self):
-        for address in (0, 0x8000, u.APP + 80):
-            board = MemoryBoard()
-            board.memory[address] ^= 1
-            with self.assertRaises(ValueError):
-                u.update(board, self.tool, self.image)
-            self.assertFalse(board.writes)
-        self.board.flash_id = lambda: 0x1740ef
-        with self.assertRaisesRegex(ValueError, "16 MB"):
-            u.update(self.board, self.tool, self.image)
-        self.assertFalse(self.board.writes)
-
-    def test_readback_failure(self):
-        for address, reason in ((0x9000, "设置区"), (u.APP + 257, "应用回读")):
-            board = MemoryBoard()
-            board.corruption = address
-            with self.assertRaisesRegex(ValueError, reason):
-                u.update(board, self.tool, self.image)
+                u.load_image(usb_zip(Path(d), other + sha256(other).digest()))
 
     def test_changed_device_or_file(self):
         with patch.object(u, "devices", return_value=[("COM8", "B")]) as listing:
@@ -165,7 +132,7 @@ class OfflineTests(unittest.TestCase):
                 u.flash("COM8", "A", 460800, self.bundle, "0"*64)
             listing.assert_not_called()
             with self.assertRaisesRegex(ValueError, "设备已变更"):
-                u.flash("COM8", "A", 460800, self.bundle, self.image.digest)
+                u.flash("COM8", "A", 460800, self.bundle, self.image.fingerprint)
 
     def test_filter_non_native_usb_port(self):
         ports = [u.SimpleNamespace(device=device, vid=vid, pid=pid, serial_number="A")

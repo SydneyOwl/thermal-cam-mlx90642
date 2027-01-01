@@ -1,3 +1,4 @@
+#include "language.h"
 #include "ui.h"
 #include <stddef.h>
 #include <math.h>
@@ -5,18 +6,18 @@
 #include <string.h>
 
 const setting_t settings[OPT_COUNT]={
-    [LIGHT]={"屏幕亮度",{{"50%",NULL,50},{"75%",NULL,75},{"100%",NULL,100}}},
-    [DIM_DELAY]={"自动调暗",{{"关闭",NULL,0},{"30 秒",NULL,30},{"1 分钟",NULL,60},
-                              {"3 分钟",NULL,180},{"5 分钟",NULL,300}}},
-    [STANDBY_DELAY]={"自动待机",{{"关闭",NULL,0},{"3 分钟",NULL,180},{"5 分钟",NULL,300},
-                                  {"8 分钟",NULL,480},{"15 分钟",NULL,900}}},
-    [RATE]={"刷新档位",{{"4 Hz","低速",4},{"8 Hz","标准",8},{"16 Hz","实验档",16}}},
-    [MIRROR]={"左右镜像",{{"关闭",NULL,0},{"开启",NULL,1}}},
-    [ROTATE]={"屏幕旋转",{{"0°",NULL,0},{"180°",NULL,1}}},
-    [SAVE_THM]={"照片格式",{{"BMP + THM","保存图片和温度，支持复测",1},
-                               {"仅 BMP","只保存图片，无法复测",0}}},
-    [DEBUG_MODE]={"串口输出日志",{{"关闭",NULL,0},{"开启",NULL,1}}},
-    [REFRESH_MODE]={"刷屏模式",{{"全屏刷新","每次重绘传输整屏",0},{"局部刷新","传输主屏变化区域",1}}}
+    [LIGHT]={TR("屏幕亮度","Brightness"),{{"50%",NULL,50},{"75%",NULL,75},{"100%",NULL,100}}},
+    [DIM_DELAY]={TR("自动调暗","Auto dim"),{{TR("关闭","Off"),NULL,0},{TR("30 秒","30 s"),NULL,30},{TR("1 分钟","1 min"),NULL,60},
+                              {TR("3 分钟","3 min"),NULL,180},{TR("5 分钟","5 min"),NULL,300}}},
+    [STANDBY_DELAY]={TR("自动待机","Auto sleep"),{{TR("关闭","Off"),NULL,0},{TR("3 分钟","3 min"),NULL,180},{TR("5 分钟","5 min"),NULL,300},
+                                  {TR("8 分钟","8 min"),NULL,480},{TR("15 分钟","15 min"),NULL,900}}},
+    [RATE]={TR("刷新档位","Frame rate"),{{"4 Hz",TR("低速","Low"),4},{"8 Hz",TR("标准","Normal"),8},{"16 Hz",TR("实验档","Test"),16}}},
+    [MIRROR]={TR("左右镜像","Mirror"),{{TR("关闭","Off"),NULL,0},{TR("开启","On"),NULL,1}}},
+    [ROTATE]={TR("屏幕旋转","Rotation"),{{"0°",NULL,0},{"180°",NULL,1}}},
+    [SAVE_THM]={TR("照片格式","Photo type"),{{"BMP + THM",TR("保存图片和温度，支持复测","Image + data for review"),1},
+                               {TR("仅 BMP","BMP only"),TR("只保存图片，无法复测","Image only, no readings"),0}}},
+    [DEBUG_MODE]={TR("串口输出日志","Serial log"),{{TR("关闭","Off"),NULL,0},{TR("开启","On"),NULL,1}}},
+    [REFRESH_MODE]={TR("刷屏模式","Redraw"),{{TR("全屏刷新","Full"),TR("每次重绘传输整屏","Send full screen"),0},{TR("局部刷新","Partial"),TR("传输主屏变化区域","Send changed areas"),1}}}
 };
 
 static page_t option_page(option_t option)
@@ -128,9 +129,9 @@ void app_applied(app_t *a,bool success)
             a->dirty=true;
         } else {
             a->page=HOME;
-            app_notice(a,a->resetting ? "热像设置已重置" : "设置已保存");
+            app_notice(a,a->resetting ? TR("热像设置已重置","Thermal settings reset") : TR("设置已保存","Settings saved"));
         }
-    } else app_notice(a,"设置失败 请检查设备");
+    } else app_notice(a,TR("设置失败 请检查设备","Check device settings"));
     a->resetting=false;
 }
 
@@ -141,7 +142,7 @@ void app_cal_saved(app_t *a, bool ok)
         a->mapping=a->cal.candidate;
         a->page=MAINTENANCE;
     }
-    app_notice(a,ok ? "触摸校准已保存" : "保存失败 请重试");
+    app_notice(a,ok ? TR("触摸校准已保存","Calibration saved") : TR("保存失败 请重试","Save failed. Try again"));
 }
 
 bool app_factory_ready(const app_t *a)
@@ -174,7 +175,7 @@ void app_factory_finished(app_t *a,bool ok)
         a->full=a->frozen=a->bar=false;
         app_activity(a);
     }
-    app_notice(a,ok ? "已恢复出厂设置" : "恢复未完成 请重试");
+    app_notice(a,ok ? TR("已恢复出厂设置","Factory reset done") : TR("恢复未完成 请重试","Reset failed. Retry"));
 }
 
 static void adjust(app_t *a,int d)
@@ -379,7 +380,7 @@ void app_watch_saved(app_t *a,bool ok)
         a->watch_threshold=a->draft_watch_threshold;
         a->watch.alerted=a->watch.pending=false;
         if (a->page==WATCH_SETTINGS) a->page=HOT_MONITOR;
-    } else app_notice(a,"阈值保存失败");
+    } else app_notice(a,TR("阈值保存失败","Limit save failed"));
     a->dirty=true;
 }
 
@@ -1024,7 +1025,7 @@ void app_touch(app_t *a, touch_t e)
             if (!a->held) { a->cal.down=raw; a->cal.samples=0; }
             if (abs(raw.x-a->cal.down.x)>10 || abs(raw.y-a->cal.down.y)>10) {
                 id=NONE;
-                app_notice(a,"请轻点十字 不要滑动");
+                app_notice(a,TR("请轻点十字 不要滑动","Tap cross. Do not drag"));
             } else {
                 // UP repeats the last controller sample. Do not double-weight it.
                 if (e.kind==DOWN && a->cal.samples<CAL_SAMPLES)

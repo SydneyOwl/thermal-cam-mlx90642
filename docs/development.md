@@ -23,7 +23,7 @@
 
 已验证的组合为 Windows、PowerShell 7、PlatformIO Core 6.2.0、Espressif32 6.12.0、ESP-IDF 5.5.0、Zig 0.15.2 和 Node.js 24。模拟器脚本使用 Python 3.10+。调试接收端需 Python 3.13+ 且支持 TLS-PSK。
 
-[分区表](../firmware/partitions.csv)保留 20 KiB NVS、8 KiB 启动选择区、4 MiB factory 和两个 4 MiB OTA 槽。默认公开配置同样保留这套布局，供 USB 双槽升级使用。修改分区需同步检查烧录工具与迁移测试。
+[分区表](../firmware/partitions.csv)保留 20 KiB NVS、8 KiB 启动选择区、4 MiB factory 和两个 4 MiB OTA 槽。默认公开配置同样保留这套布局，供 USB 双槽升级使用。修改分区需同步检查烧录工具与双槽升级测试。
 
 ## 重建离线模拟器
 
@@ -64,7 +64,7 @@ $py = Join-Path $HOME '.platformio\penv\Scripts\python.exe'
 & $py -B -X utf8 -m unittest discover -s tools/dbg-server
 ```
 
-USB 测试用内存合成的旧格式样本验证升级，不需要旧版固件。构建真实 USB 包后可运行 `& $py -B tools/flasher/app.py --self-test`，检查工具链、自动选包和初始禁用状态。
+USB 测试用内存合成的双槽镜像验证升级，不需要旧版固件。构建真实 USB 包后可运行 `& $py -B tools/flasher/app.py --self-test`，检查工具链、自动选包和初始禁用状态。
 
 ## 在实机复核
 

@@ -1,3 +1,4 @@
+#include "language.h"
 #include "ftp_server.h"
 #include "media.h"
 #include "esp_netif.h"
@@ -75,7 +76,7 @@ static bool consent(const share_view_t *view)
 
 const char *card_ftp_run(void)
 {
-    if (!address(&bound)) return "Wi-Fi 未连接";
+    if (!address(&bound)) return TR("Wi-Fi 未连接","Wi-Fi offline");
     checked=now_ms();
     ftp_host_t host={.root=MEDIA_ROOT,.ip=bound.ip.addr,.mask=bound.netmask.addr,.port=2121,
         .clock_ms=now_ms,.publish=publish,.confirm=consent,.running=running};
@@ -85,10 +86,10 @@ const char *card_ftp_run(void)
     publish(&(share_view_t){.phase=SHARE_FINISHING});
     memset(&host,0,sizeof host);
     switch (result) {
-    case FTP_TIMEOUT: return "FTP 超时已关闭";
-    case FTP_LOCKED: return "密码错误次数过多";
-    case FTP_DENIED: return "未授权 FTP 已关闭";
-    case FTP_CLOSED: return "FTP 已关闭";
-    default: return "FTP 服务启动失败";
+    case FTP_TIMEOUT: return TR("FTP 超时已关闭","FTP timed out");
+    case FTP_LOCKED: return TR("密码错误次数过多","Too many bad passwords");
+    case FTP_DENIED: return TR("未授权 FTP 已关闭","FTP closed: no approval");
+    case FTP_CLOSED: return TR("FTP 已关闭","FTP closed");
+    default: return TR("FTP 服务启动失败","FTP failed to start");
     }
 }
